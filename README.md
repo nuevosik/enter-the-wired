@@ -1,44 +1,25 @@
 # enter-the-wired
 
-ACCELA — Steam depot downloader for Windows. PyQt6 GUI, urwid CLI.
-
-## Install
+ACCELA — Steam depot downloader for Windows.
 
 ```powershell
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/install.ps1 | iex
 ```
 
-Installs to `%LOCALAPPDATA%\ACCELA` with its own venv and writes `ACCELA.bat` there.
+Installs to `%LOCALAPPDATA%\ACCELA`; run `ACCELA.bat` there.
+Needs Windows x64, Python 3.12+, .NET runtime, Steam.
 
-## Run from source
-
-```bat
-python -m venv .venv
-.venv\Scripts\pip install -r src\requirements.txt
-ACCELA.bat
-```
-
-CLI: `python src\main.py --cli`
-
-## Requires
-
-Windows 10/11 x64 · Python 3.12 · .NET runtime · Steam
-
-## Does
-
-- Fetches manifests (`--appid`, `.zip`, or in-app search) and lets you pick depots.
+- Fetches manifests (`--appid`, `.zip`, or in-app search) and picks depots.
 - Downloads through DepotDownloader into the detected Steam library and writes the ACF.
-- Writes GreenLuma 2026 `AppList.ini` and launches Steam through its injector on every path: in-app restart, Start Menu, autostart, `steam://`.
-- Applies Goldberg to installed games (`auto_apply_goldberg`).
+- Writes GreenLuma 2026 `AppList.ini` and launches Steam through its injector on every path.
+- Applies Goldberg to installed games.
 
-## Not bundled
+Not bundled:
 
 - Goldberg → `src\deps\Goldberg\`
 - GreenLuma (`GreenLuma0.dll`, `DLLInjector.exe`, `DLLInjector.ini`) → `%APPDATA%\ACCELA\greenluma\`
 
-## Notes
-
-- The wrapper only matches the Steam client build it was made for; a large client update needs a newer payload.
+The injector only matches the Steam client build it was made for; a large update needs a newer payload.
 
 ## Release
 
