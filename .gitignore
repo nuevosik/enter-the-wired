@@ -18,3 +18,8 @@ src/deps/Goldberg/
 
 # Local artifacts
 *.bgra
+
+# Build output
+dist/
+build/
+*.egg-info/

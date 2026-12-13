@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "accela-win"
+dynamic = ["version"]
+description = "Steam depot downloader for Windows"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "PyQt6==6.12.1",
+    "urwid==5.2.1",
+    "requests==2.34.2",
+    "psutil==7.2.2",
+    "steam==1.4.4",
+    "vdf==3.4",
+    "gevent==26.9.0",
+    "gevent-eventemitter==2.1",
+    "numpy==2.5.5",
+    "pillow==13.0.0",
+    "cryptography==51.0.1",
+    "pycryptodomex==3.24.2",
+    "just_playback==1.0.0",
+    "tinytag==2.3.3",
+    "protobuf==3.20.3",
+    "zstandard==0.26.0",
+    "cachetools==8.0.5",
+]
+
+[project.scripts]
+accela = "main:main"
+
+[tool.hatch.version]
+path = "src/res/version"
+pattern = "(?P<version>.+)"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["src"]
+sources = ["src"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "LICENSE", "ACCELA.bat", ".uncomment.toml"]
