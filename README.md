@@ -48,5 +48,11 @@ Run: `ACCELA.bat` (GUI) or `python src/main.py --cli`.
   Kingdom Two Crowns (701160) installs and runs from the exe.
 - Wrapper unlock depends on the GreenLuma payload matching the installed Steam
   client build; a large client update may require a newer payload.
-- No license file is included — this port tracks the upstream project it was
-  derived from; add that project's license before redistributing further.
+
+## License
+
+GNU General Public License v3.0 — see [LICENSE](LICENSE).
+
+This port derives from [Accela](https://github.com/FaultyPacketOverflowVector/Accela)
+(author unknown, no license published upstream). GPL-3.0 is applied here to match
+the closest licensed fork, [niwia/ASSella](https://github.com/niwia/ASSella).
