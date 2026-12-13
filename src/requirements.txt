@@ -28,3 +28,4 @@ vdf==3.4
 wcwidth==0.9.6
 zope.event==6.2
 zope.interface==8.7
+zstandard==0.26.0
