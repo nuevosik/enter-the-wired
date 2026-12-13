@@ -1,0 +1,4 @@
+#:schema https://raw.githubusercontent.com/polylint/uncomment/main/schema/uncomment.schema.json
+
+[global]
+exclude = ["src/deps/**"]
