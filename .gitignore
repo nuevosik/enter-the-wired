@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Runtime output
+*.log
+logs/
+stdout.log
+stderr.log
+
+# Generated data
+src/data/steam_headers.db
+
+# Third-party binaries that are not redistributed
+src/deps/Goldberg/
+
+# Local artifacts
+*.bgra
