@@ -1,58 +1,39 @@
 # enter-the-wired
 
-ACCELA — Steam depot downloader, ported to Windows.
+ACCELA — Steam depot downloader for Windows. PyQt6 GUI, urwid CLI.
 
-GUI (PyQt6) and text-mode (urwid) client that fetches app manifests, downloads
-depots through DepotDownloader, writes `appmanifest_*.acf` back into the Steam
-library and wires the result into the wrapper stack.
+## Run
 
-## What works
-
-- Manifest fetch (`--appid`, manifest `.zip`, or in-app search) and depot selection.
-- Steam library auto-detection (registry `SteamPath` + `libraryfolders.vdf`), so
-  downloads land in `steamapps/common/<game>` without a folder picker.
-- Depot download via DepotDownloader, ACF/manifest writing, `up_to_date` status.
-- GreenLuma 2026 integration: `AppList/AppList.ini` written in the current
-  pool format, DLL injector used for every Steam launch path (in-app restart,
-  Start Menu shortcut, Windows autostart, `steam://` handler).
-- Goldberg applied to installed games automatically (setting `auto_apply_goldberg`).
-- CLI mode with text menus for the same flows.
-
-## Requirements
-
-- Windows 10/11 x64
-- Python 3.12
-- .NET runtime (DepotDownloader)
-- Steam installed
-
-## Setup
-
-```
+```bat
 python -m venv .venv
 .venv\Scripts\pip install -r src\requirements.txt
+ACCELA.bat
 ```
 
-Run: `ACCELA.bat` (GUI) or `python src/main.py --cli`.
+CLI: `python src\main.py --cli`
 
-## Third-party payloads (not redistributed)
+## Requires
 
-- `src/deps/Goldberg/` — place the Goldberg emulator files here for automatic
-  application. The game keeps its original `steam_api64.dll` as `.valve`.
-- GreenLuma payload — place `GreenLuma0.dll`, `DLLInjector.exe` and
-  `DLLInjector.ini` in `%APPDATA%\ACCELA\greenluma\`. The app writes
-  `AppList.ini` there and launches Steam through the injector.
+Windows 10/11 x64 · Python 3.12 · .NET runtime · Steam
+
+## Does
+
+- Fetches manifests (`--appid`, `.zip`, or in-app search) and lets you pick depots.
+- Downloads through DepotDownloader into the detected Steam library and writes the ACF.
+- Writes GreenLuma 2026 `AppList.ini` and launches Steam through its injector on every path: in-app restart, Start Menu, autostart, `steam://`.
+- Applies Goldberg to installed games (`auto_apply_goldberg`).
+
+## Not bundled
+
+- Goldberg → `src\deps\Goldberg\`
+- GreenLuma (`GreenLuma0.dll`, `DLLInjector.exe`, `DLLInjector.ini`) → `%APPDATA%\ACCELA\greenluma\`
 
 ## Notes
 
-- Downloads and library detection were validated on a real Steam install;
-  Kingdom Two Crowns (701160) installs and runs from the exe.
-- Wrapper unlock depends on the GreenLuma payload matching the installed Steam
-  client build; a large client update may require a newer payload.
+- The wrapper only matches the Steam client build it was made for; a large client update needs a newer payload.
 
 ## License
 
-GNU General Public License v3.0 — see [LICENSE](LICENSE).
-
-This port derives from [Accela](https://github.com/FaultyPacketOverflowVector/Accela)
-(author unknown, no license published upstream). GPL-3.0 is applied here to match
-the closest licensed fork, [niwia/ASSella](https://github.com/niwia/ASSella).
+GPL-3.0 — see [LICENSE](LICENSE). Derived from
+[Accela](https://github.com/FaultyPacketOverflowVector/Accela) (no upstream license);
+GPL-3.0 taken from [niwia/ASSella](https://github.com/niwia/ASSella).
