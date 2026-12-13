@@ -490,6 +490,10 @@ class TaskManager(QObject):
                     self._write_greenluma_applist_ini(
                         str(gl_dir), self.game_data.get("appid")
                     )
+                if self.game_data.get("appid"):
+                    steam_helpers.disable_steam_cloud(
+                        steam_path, self.game_data.get("appid")
+                    )
                 logger.info("GreenLuma configuration check complete.")
             else:
                 logger.warning(

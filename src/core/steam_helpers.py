@@ -2,10 +2,47 @@ import logging
 import os
 import sys
 import re
+import shutil
 import psutil
 import subprocess
 
+import vdf
+
 logger = logging.getLogger(__name__)
+
+_sharedconfig_suffix = os.path.join("7", "remote", "sharedconfig.vdf")
+
+
+def disable_steam_cloud(steam_path, appid):
+    userdata = os.path.join(steam_path, "userdata")
+    if not os.path.isdir(userdata):
+        return 0
+    changed = 0
+    for user in os.listdir(userdata):
+        cfg = os.path.join(userdata, user, _sharedconfig_suffix)
+        if not os.path.isfile(cfg):
+            continue
+        try:
+            with open(cfg, encoding="utf-8", errors="ignore") as f:
+                data = vdf.parse(f)
+            steam = (
+                data.setdefault("UserRoamingConfigStore", {})
+                .setdefault("Software", {})
+                .setdefault("Valve", {})
+                .setdefault("Steam", {})
+            )
+            entry = steam.setdefault("apps", {}).setdefault(str(appid), {})
+            if entry.get("cloudenabled") == "0":
+                continue
+            entry["cloudenabled"] = "0"
+            shutil.copy2(cfg, cfg + ".bak")
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write(vdf.dumps(data, pretty=True))
+            changed += 1
+        except (OSError, ValueError) as e:
+            logger.error(f"Failed to disable Steam Cloud for {appid}: {e}")
+    return changed
+
 
 _slssteam_so_path_cache = None
 _library_inject_so_path_cache = None
