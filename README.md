@@ -28,11 +28,7 @@ irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/fix-deps.ps1
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1 | iex
 ```
 
-Keeps `%APPDATA%\ACCELA` (settings, logs, GreenLuma payload). Delete it too:
-
-```powershell
-iex "& { $(irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1) } -All"
-```
+Deletes `%LOCALAPPDATA%\ACCELA`, `%APPDATA%\ACCELA` and the Start Menu shortcut.
 
 ## Not bundled
 
