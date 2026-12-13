@@ -29,7 +29,7 @@ Move-Item $src.FullName $dest
 
 Write-Host 'Creating venv and installing dependencies...' -ForegroundColor Cyan
 & $py.File @($py.Args + @('-m', 'venv', (Join-Path $dest '.venv')))
-& (Join-Path $dest '.venv\Scripts\python.exe') -m pip install --disable-pip-version-check -q -r (Join-Path $dest 'src\requirements.txt')
+& (Join-Path $dest '.venv\Scripts\python.exe') -m pip install --disable-pip-version-check --no-cache-dir -q -r (Join-Path $dest 'src\requirements.txt')
 if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
 
 $launcher = @'
