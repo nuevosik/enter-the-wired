@@ -2,6 +2,13 @@
 
 ACCELA — Steam depot downloader for Windows.
 
+- Fetches manifests (`--appid`, `.zip`, or in-app search) and picks depots.
+- Downloads through DepotDownloader into the detected Steam library and writes the ACF.
+- Writes GreenLuma 2026 `AppList.ini` and launches Steam through its injector on every path.
+- Applies Goldberg to installed games.
+
+## Install
+
 ```powershell
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/install.ps1 | iex
 ```
@@ -9,23 +16,25 @@ irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/install.ps1 
 Installs to `%LOCALAPPDATA%\ACCELA`; run `ACCELA.bat` there.
 Needs Windows x64, Python 3.12+, .NET runtime, Steam.
 
-Repair a broken install, or remove it:
+## Repair
 
 ```powershell
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/fix-deps.ps1 | iex
+```
+
+## Remove
+
+```powershell
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1 | iex
 ```
 
-`remove.ps1` keeps `%APPDATA%\ACCELA` (settings, logs, GreenLuma payload); add
-`-All` to delete it too:
-`iex "& { $(irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1) } -All"`
+Keeps `%APPDATA%\ACCELA` (settings, logs, GreenLuma payload). Delete it too:
 
-- Fetches manifests (`--appid`, `.zip`, or in-app search) and picks depots.
-- Downloads through DepotDownloader into the detected Steam library and writes the ACF.
-- Writes GreenLuma 2026 `AppList.ini` and launches Steam through its injector on every path.
-- Applies Goldberg to installed games.
+```powershell
+iex "& { $(irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1) } -All"
+```
 
-Not bundled:
+## Not bundled
 
 - Goldberg → `src\deps\Goldberg\`
 - GreenLuma (`GreenLuma0.dll`, `DLLInjector.exe`, `DLLInjector.ini`) → `%APPDATA%\ACCELA\greenluma\`
