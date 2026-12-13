@@ -31,18 +31,3 @@ irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1 |
 - GreenLuma (`GreenLuma0.dll`, `DLLInjector.exe`, `DLLInjector.ini`) → `%APPDATA%\ACCELA\greenluma\`
 
 The injector only matches the Steam client build it was made for; a large update needs a newer payload.
-
-## Release
-
-```bat
-python -m build
-git tag vX.Y.Z
-git push origin vX.Y.Z
-gh release create vX.Y.Z dist/* --generate-notes
-```
-
-## License
-
-GPL-3.0 — see [LICENSE](LICENSE). Derived from
-[Accela](https://github.com/FaultyPacketOverflowVector/Accela) (no upstream license);
-GPL-3.0 taken from [niwia/ASSella](https://github.com/niwia/ASSella).
