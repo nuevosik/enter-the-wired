@@ -32,6 +32,15 @@ Windows 10/11 x64 · Python 3.12 · .NET runtime · Steam
 
 - The wrapper only matches the Steam client build it was made for; a large client update needs a newer payload.
 
+## Release
+
+```bat
+python -m build
+git tag vX.Y.Z
+git push origin vX.Y.Z
+gh release create vX.Y.Z dist/* --generate-notes
+```
+
 ## License
 
 GPL-3.0 — see [LICENSE](LICENSE). Derived from
