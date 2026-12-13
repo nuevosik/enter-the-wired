@@ -13,9 +13,6 @@ ACCELA — Steam depot downloader for Windows.
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/install.ps1 | iex
 ```
 
-Installs to `%LOCALAPPDATA%\ACCELA`; run `ACCELA.bat` there.
-Needs Windows x64, Python 3.12+, .NET runtime, Steam.
-
 ## Repair
 
 ```powershell
@@ -27,7 +24,6 @@ irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/fix-deps.ps1
 ```powershell
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1 | iex
 ```
-
 
 ## Not bundled
 
