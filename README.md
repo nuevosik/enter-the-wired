@@ -2,7 +2,15 @@
 
 ACCELA — Steam depot downloader for Windows. PyQt6 GUI, urwid CLI.
 
-## Run
+## Install
+
+```powershell
+irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/install.ps1 | iex
+```
+
+Installs to `%LOCALAPPDATA%\ACCELA` with its own venv and writes `ACCELA.bat` there.
+
+## Run from source
 
 ```bat
 python -m venv .venv
