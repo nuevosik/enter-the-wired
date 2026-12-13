@@ -42,6 +42,20 @@ start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0src\main.py"
 '@
 Set-Content -Path (Join-Path $dest 'ACCELA.bat') -Value $launcher -Encoding ASCII
 
+$icon = Join-Path $dest 'src\res\logo\icon.ico'
+try {
+    & (Join-Path $dest '.venv\Scripts\python.exe') -c "from PIL import Image; Image.open(r'$dest\src\res\logo\accela.png').save(r'$icon', sizes=[(256,256),(48,48),(32,32),(16,16)])"
+} catch {}
+
+$ws = New-Object -ComObject WScript.Shell
+$lnk = $ws.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'ACCELA.lnk'))
+$lnk.TargetPath = Join-Path $dest '.venv\Scripts\pythonw.exe'
+$lnk.Arguments = '"' + (Join-Path $dest 'src\main.py') + '"'
+$lnk.WorkingDirectory = Join-Path $dest 'src'
+if (Test-Path $icon) { $lnk.IconLocation = "$icon,0" }
+$lnk.Description = 'ACCELA - Steam depot downloader'
+$lnk.Save()
+
 Remove-Item -Recurse -Force $tmp, $zip
 
 Write-Host ''
