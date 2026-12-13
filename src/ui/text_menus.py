@@ -12,14 +12,6 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import urwid
 
-if sys.platform == "win32":
-    try:
-        import windows_curses
-
-        windows_curses.enable()
-    except ImportError:
-        windows_curses = None
-
 logger = logging.getLogger(__name__)
 
 
