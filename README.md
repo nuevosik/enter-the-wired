@@ -28,7 +28,6 @@ irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/fix-deps.ps1
 irm https://raw.githubusercontent.com/nuevosik/enter-the-wired/main/remove.ps1 | iex
 ```
 
-Deletes `%LOCALAPPDATA%\ACCELA`, `%APPDATA%\ACCELA` and the Start Menu shortcut.
 
 ## Not bundled
 
