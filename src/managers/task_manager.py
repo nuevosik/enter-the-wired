@@ -490,9 +490,6 @@ class TaskManager(QObject):
                     self._write_greenluma_applist_ini(
                         str(gl_dir), self.game_data.get("appid")
                     )
-                self._copy_greenluma_bin_files(
-                    steam_path, config_enabled=config_enabled
-                )
                 logger.info("GreenLuma configuration check complete.")
             else:
                 logger.warning(
@@ -1429,28 +1426,6 @@ class TaskManager(QObject):
             logger.info(f"Updated GreenLuma AppList.ini: {donor} -> {game_appid}")
         except OSError as e:
             logger.error(f"Failed to write GreenLuma AppList.ini: {e}")
-
-    @staticmethod
-    def _copy_greenluma_bin_files(steam_path, config_enabled=True):
-        if sys.platform != "win32":
-            return
-        if not config_enabled:
-            return
-
-        source_dir = Paths.deps()
-        files_to_copy = ["NoQuestion.bin", "StealthMode.bin"]
-
-        for filename in files_to_copy:
-            source_path = os.path.join(source_dir, filename)
-            dest_path = os.path.join(steam_path, filename)
-
-            try:
-                if os.path.exists(source_path):
-                    if not os.path.exists(dest_path):
-                        shutil.copy2(source_path, dest_path)
-                        logger.info(f"Copied {filename} to Steam folder")
-            except OSError:
-                pass
 
     @staticmethod
     def _find_next_applist_number(app_list_dir):
