@@ -86,7 +86,6 @@ class TaskRunner(QObject):
                         self._thread.terminate()
                         self._thread.wait()
             except RuntimeError:
-                # Thread may have already been deleted by Qt
                 logger.debug("Thread was already deleted during stop()")
         self._thread = None
         self.worker = None
@@ -101,7 +100,6 @@ class TaskRunner(QObject):
         if self in TaskRunner._active_runners:
             TaskRunner._active_runners.remove(self)
 
-        # Nullify references to prevent dangling references
         self._thread = None
         self.worker = None
 

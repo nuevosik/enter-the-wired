@@ -27,7 +27,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-# --- Import Handling with Fallbacks ---
 try:
     from core import morrenus_api
 except ImportError:
@@ -73,7 +72,6 @@ try:
         remove_fake_app_id,
     )
 except ImportError:
-    # Dummy fallbacks to prevent crash if module is missing
     def add_fake_app_id(*_args, **_kwargs):
         return False
 
@@ -128,9 +126,8 @@ class GameItemWidget(QWidget):
         layout.setContentsMargins(5, 5, 5, 5)
         layout.setSpacing(10)
 
-        # --- Image Section ---
         self.image_label = QLabel()
-        self.image_label.setFixedSize(230, 108)  # Standard Steam Header Ratio
+        self.image_label.setFixedSize(230, 108)
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         name = self.game_data.get("game_name", "Unknown")
@@ -144,12 +141,10 @@ class GameItemWidget(QWidget):
         )
         layout.addWidget(self.image_label)
 
-        # --- Info Section (Vertical) ---
         info_layout = QVBoxLayout()
         info_layout.setContentsMargins(0, 5, 0, 5)
         info_layout.setSpacing(2)
 
-        # Game name
         name_label = QLabel(display_name)
         name_label.setStyleSheet(
             f"font-weight: bold; font-size: 14px; color: {self.accent_color};"
@@ -157,12 +152,10 @@ class GameItemWidget(QWidget):
         name_label.setWordWrap(True)
         info_layout.addWidget(name_label)
 
-        # Size
         size_label = QLabel(f"Size: {size_str}")
         size_label.setStyleSheet(f"color: {self.accent_color};")
         info_layout.addWidget(size_label)
 
-        # Update status
         self._add_status_label(info_layout)
 
         info_layout.addStretch()
@@ -207,9 +200,9 @@ class GameItemWidget(QWidget):
 class GameLibraryDialog(QDialog):
     """Dialog to display and manage the game library."""
 
-    goldberg_check_complete = pyqtSignal(bool)  # is_applied
-    manifest_download_complete = pyqtSignal(str, str, dict)  # fpath, error, game_data
-    uninstall_complete = pyqtSignal(bool, str)  # success, error_message
+    goldberg_check_complete = pyqtSignal(bool)
+    manifest_download_complete = pyqtSignal(str, str, dict)
+    uninstall_complete = pyqtSignal(bool, str)
 
     def __init__(self, main_window):
         super().__init__(main_window)
@@ -218,7 +211,6 @@ class GameLibraryDialog(QDialog):
         self.settings = getattr(main_window, "settings", None)
         self.executor = ThreadPoolExecutor(max_workers=4)
 
-        # Load theme colors
         self.accent_color = "#C06C84"
         self.background_color = "#000000"
 
@@ -226,7 +218,6 @@ class GameLibraryDialog(QDialog):
             self.accent_color = self.settings.value("accent_color", "#C06C84")
             self.background_color = self.settings.value("background_color", "#000000")
 
-        # State tracking
         self._active_fetchers = {}
         self._image_cache = {}
         self._dialog_open = False
@@ -242,7 +233,6 @@ class GameLibraryDialog(QDialog):
         self._setup_ui()
         self._connect_signals()
 
-        # Initial Load
         self._refresh_game_list()
 
     def _setup_window(self) -> None:
@@ -291,7 +281,6 @@ class GameLibraryDialog(QDialog):
         """Create and arrange UI elements."""
         layout = QVBoxLayout(self)
 
-        # --- Top Bar ---
         top_layout = QHBoxLayout()
 
         self.scan_button = QPushButton("Scan Libraries")
@@ -315,13 +304,11 @@ class GameLibraryDialog(QDialog):
 
         layout.addLayout(top_layout)
 
-        # --- Games List ---
         self.games_list = QListWidget()
         self.games_list.setSpacing(2)
         self.games_list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         layout.addWidget(self.games_list)
 
-        # --- Footer ---
         self.info_label = QLabel("Found 0 installed Steam games")
         layout.addWidget(self.info_label)
 
@@ -345,7 +332,6 @@ class GameLibraryDialog(QDialog):
         self.manifest_download_complete.connect(self._on_manifest_download_complete)
         self.uninstall_complete.connect(self._on_uninstall_complete)
 
-    # --- Scanning & Updates ---
 
     def _scan_for_games(self) -> None:
         if self._scanning or not self.game_manager:
@@ -371,14 +357,12 @@ class GameLibraryDialog(QDialog):
 
         self.info_label.setText(f"Scan complete: Found {count} installed Steam game(s).")
         self._scanning = False
-        # Force refresh to clear "Scanning..." state if 0 found
         self._refresh_game_list()
 
     def _check_if_updates_complete(self) -> None:
         if not self._checking_updates:
             return
 
-        # Check if any items are still in "checking" state
         checking = False
         for i in range(self.games_list.count()):
             item = self.games_list.item(i)
@@ -399,7 +383,6 @@ class GameLibraryDialog(QDialog):
         if self._closing or not self.isVisible():
             return
 
-        # Find matching item
         item = None
         for i in range(self.games_list.count()):
             it = self.games_list.item(i)
@@ -421,7 +404,6 @@ class GameLibraryDialog(QDialog):
         game_data["update_status"] = update_status
         item.setData(Qt.ItemDataRole.UserRole, game_data)
 
-        # Update widget
         widget = self.games_list.itemWidget(item)
         if not isinstance(widget, GameItemWidget):
             return
@@ -431,7 +413,6 @@ class GameLibraryDialog(QDialog):
             game_data, size_str, self.accent_color, self.background_color
         )
 
-        # Preserve image if it was loaded
         if appid in self._image_cache:
             pixmap = QPixmap()
             pixmap.loadFromData(self._image_cache[appid])
@@ -439,7 +420,6 @@ class GameLibraryDialog(QDialog):
 
         self.games_list.setItemWidget(item, new_widget)
 
-    # --- List Management ---
 
     def _on_sort_changed(self) -> None:
         self._refresh_game_list()
@@ -577,13 +557,11 @@ class GameLibraryDialog(QDialog):
         if not game_data:
             return
 
-        # Debounce
         self._dialog_open = True
         QTimer.singleShot(500, lambda: setattr(self, "_dialog_open", False))
 
         self._show_game_details_dialog(game_data)
 
-    # --- Image Handling ---
 
     def _fetch_item_image(self, _item: QListWidgetItem, app_id: str) -> None:
         if not ImageFetcher:
@@ -617,13 +595,11 @@ class GameLibraryDialog(QDialog):
             return
 
         if not image_data:
-            # If image fetch failed, trigger a background refresh of the URL
             QTimer.singleShot(0, lambda: self._trigger_header_refresh(app_id))
             return
 
         self._image_cache[app_id] = image_data
 
-        # Find item and widget
         for i in range(self.games_list.count()):
             item = self.games_list.item(i)
             self._update_item_image_if_match(item, app_id, image_data)
@@ -684,7 +660,6 @@ class GameLibraryDialog(QDialog):
             db = DatabaseManager()
             db.upsert_app_info(app_id, {"header_url": api_url})
 
-            # Retry fetch
             if app_id not in self._active_fetchers:
                 fetcher = ImageFetcher(api_url)
                 fetcher.setProperty("app_id", app_id)
@@ -697,7 +672,6 @@ class GameLibraryDialog(QDialog):
         except RuntimeError as e:
             logger.warning(f"Failed to apply header refresh: {e}")
 
-    # --- Game Details Dialog ---
 
     def _show_game_details_dialog(self, game_data: dict) -> None:
         """Show detailed game info in a tabbed dialog."""
@@ -706,7 +680,6 @@ class GameLibraryDialog(QDialog):
         self._details_dialog.setMinimumWidth(500)
         self._details_dialog.setModal(True)
 
-        # Consistent styling using background_color
         self._details_dialog.setStyleSheet(
             self.styleSheet()
             + f"""
@@ -741,7 +714,6 @@ class GameLibraryDialog(QDialog):
         layout = QVBoxLayout(tab)
         layout.setSpacing(15)
 
-        # Header Info
         name_lbl = QLabel(format_game_display_name(game_data))
         name_lbl.setStyleSheet(
             f"font-size: 20px; font-weight: bold; color: {self.accent_color};"
@@ -758,7 +730,6 @@ class GameLibraryDialog(QDialog):
         status_lbl.setStyleSheet(f"color: {self.accent_color}; font-style: italic;")
         layout.addWidget(status_lbl)
 
-        # Info Grid
         form = QFormLayout()
 
         def _lbl(text):
@@ -773,11 +744,9 @@ class GameLibraryDialog(QDialog):
         form.addRow(_lbl("Path:"), _lbl(str(game_data.get("install_path"))))
         layout.addLayout(form)
 
-        # Linux FakeAppID
         if platform.system() == "Linux":
             self._add_fake_appid_controls(layout, game_data)
 
-        # Validate/Update Button
         validate_btn = QPushButton()
         is_update = game_data.get("update_status") == "update_available"
         validate_btn.setText("Download Update" if is_update else "Validate Files")
@@ -786,7 +755,6 @@ class GameLibraryDialog(QDialog):
         )
         layout.addWidget(validate_btn)
 
-        # Footer Actions
         btn_layout = QHBoxLayout()
         open_btn = QPushButton("Open Folder")
         open_btn.clicked.connect(
@@ -834,7 +802,6 @@ class GameLibraryDialog(QDialog):
             save_btn.setEnabled(False)
             return
 
-        # Check initial state
         config = get_user_config_path()
         if config.exists():
             existing_fake_id = get_fake_appid(config, appid)
@@ -844,12 +811,10 @@ class GameLibraryDialog(QDialog):
             else:
                 checkbox.setChecked(False)
 
-        # Connect logic
         def _toggle(state):
             fake_id = inp.text().strip() or "480"
             name = game_data.get("game_name", "Unknown")
             if state == Qt.CheckState.Checked.value:
-                # Ensure clean slate
                 current_in_config = get_fake_appid(config, appid)
                 if current_in_config:
                     remove_fake_app_id(config, appid, current_in_config)
@@ -911,32 +876,26 @@ class GameLibraryDialog(QDialog):
         name = game_data.get("game_name")
         appid = str(game_data.get("appid", ""))
 
-        # Steamless
         sl_btn = QPushButton("Remove DRM (Steamless)")
         sl_btn.clicked.connect(
             lambda: self.main_window.task_manager.run_steamless_for_game(path, name)
         )
         layout.addWidget(sl_btn)
 
-        # ACF Fix
         fix_btn = QPushButton("Fix Install (Remove .acf)")
         fix_btn.clicked.connect(lambda: self._fix_game_install(game_data))
         layout.addWidget(fix_btn)
 
-        # Goldberg
         self.gb_btn = QPushButton("Checking Goldberg status...")
         self.gb_btn.setEnabled(False)
         layout.addWidget(self.gb_btn)
 
-        # Start background check
         self.executor.submit(self._check_goldberg_async, path)
 
         def _on_gb_click():
             if not self.main_window or not self.main_window.task_manager:
                 return
 
-            # Re-check status synchronously for the action (since we need current state)
-            # Or better, rely on button text/state which we updated
             is_applied = "Remove" in self.gb_btn.text()
 
             if is_applied:
@@ -948,7 +907,6 @@ class GameLibraryDialog(QDialog):
                     path, appid, name, show_dialog=True
                 )
 
-            # Re-trigger async check to update button
             self.gb_btn.setText("Updating status...")
             self.gb_btn.setEnabled(False)
             self.executor.submit(self._check_goldberg_async, path)
@@ -965,7 +923,6 @@ class GameLibraryDialog(QDialog):
 
     def _on_goldberg_check_complete(self, is_applied: bool) -> None:
         """Slot to update UI after background check."""
-        # Ensure the dialog/button still exists and is relevant
         if not hasattr(self, "gb_btn"):
             return
 
@@ -979,7 +936,6 @@ class GameLibraryDialog(QDialog):
         else:
             self.gb_btn.setStyleSheet("")
 
-    # --- Actions ---
 
     def _fetch_game_manifest(self, game_data: dict, dialog: QDialog) -> None:
         app_id = str(game_data.get("appid", "0"))
@@ -991,7 +947,6 @@ class GameLibraryDialog(QDialog):
         name = game_data.get("game_name", "Unknown")
         status = game_data.get("update_status")
 
-        # Determine if we can use local cache
         local_path = None
         if status != "update_available":
             fpath = (
@@ -1023,7 +978,6 @@ class GameLibraryDialog(QDialog):
         self._download_progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
         self._download_progress_dialog.show()
 
-        # Start async download
         self.executor.submit(self._download_manifest_async, app_id, game_data)
 
     def _download_manifest_async(self, app_id: str, game_data: dict) -> None:
@@ -1045,9 +999,6 @@ class GameLibraryDialog(QDialog):
             self._download_progress_dialog = None
 
         if fpath:
-            # If we have a valid path, submit the job
-            # We need to access the dialog passed to _fetch_game_manifest, but it's not stored.
-            # However, we stored _details_dialog in _show_game_details_dialog.
             if self._details_dialog:
                 self._submit_job(fpath, game_data, self._details_dialog)
         else:
@@ -1095,7 +1046,6 @@ class GameLibraryDialog(QDialog):
         if not self._confirm_action("Confirm Uninstall", msg):
             return
 
-        # Extract boolean states from checkboxes
         c_data = opts.get("compat").isChecked() if "compat" in opts else False
         c_saves = opts.get("saves").isChecked() if "saves" in opts else False
 
@@ -1105,7 +1055,6 @@ class GameLibraryDialog(QDialog):
         self._uninstall_progress_dialog.setWindowModality(Qt.WindowModality.WindowModal)
         self._uninstall_progress_dialog.show()
 
-        # Start async uninstall
         self.executor.submit(self._uninstall_game_async, game_data, c_data, c_saves)
 
     def _uninstall_game_async(

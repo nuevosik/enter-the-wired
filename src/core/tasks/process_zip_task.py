@@ -34,7 +34,6 @@ class ProcessZipTask:
             first_app_match = all_app_matches.pop(0)
             first_app_args = first_app_match.group(1).strip()
 
-            # Explicitly break down operation to help static analysis
             args_list = first_app_args.split(",")
             app_id_val = args_list[0]
             game_data["appid"] = app_id_val.strip()
@@ -88,8 +87,6 @@ class ProcessZipTask:
             return None
 
         try:
-            # Extract token from LUA content
-            # Pattern: addtoken(<app_id>, "<token>") with optional whitespace
             token_pattern = r'addtoken\s*\(\s*\d+\s*,\s*"([^"]+)"\s*\)'
             match = re.search(token_pattern, lua_content, re.IGNORECASE)
 
@@ -102,7 +99,6 @@ class ProcessZipTask:
 
             if is_slssteam_mode_enabled():
                 if sys.platform == "win32":
-                    # Windows: Add token to Steam's appinfo.vdf
                     appinfo_path = get_appinfo_path()
 
                     if not appinfo_path:
@@ -120,7 +116,6 @@ class ProcessZipTask:
 
                     return app_token
                 else:
-                    # Linux: Add token to SLSsteam config.yaml
                     config_path = get_user_config_path()
 
                     if not config_path.exists():

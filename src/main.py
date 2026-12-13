@@ -23,23 +23,18 @@ from core.morrenus_api import download_manifest
 from utils.helpers import create_font_from_settings
 
 
-# -----------------------------------------------------------------------------
-# Platform-specific adjustments
-# -----------------------------------------------------------------------------
 def set_app_user_model_id():
     """Set the AppUserModelID for Windows to ensure correct taskbar grouping."""
     if sys.platform == "win32":
         try:
             my_app_id = "god.is.in.the.wired.accela"
-            # noinspection PyUnresolvedReferences
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(my_app_id)
         except (ImportError, AttributeError):
-            pass  # Fails gracefully on non-Windows platforms or if ctypes is missing
+            pass
 
 
 set_app_user_model_id()
 
-# Ensure project root is in path
 PROJECT_ROOT = os.path.abspath(os.path.dirname(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
@@ -52,13 +47,9 @@ def main():
     logger.info(f"ACCELA {app_version} starting...")
     logger.info("========================================")
 
-    # People only have substance within the memories of other people.
 
     app = QApplication(sys.argv)
 
-    # -------------------------------------------------------------------------
-    # Argument Parsing
-    # -------------------------------------------------------------------------
     cli_mode = False
     command_line_zips = []
     command_line_appid = None
@@ -77,7 +68,7 @@ def main():
     def _parse_url_action(url: str):
         nonlocal cli_mode, command_line_appid
         try:
-            url_content = url[9:]  # Remove 'accela://'
+            url_content = url[9:]
             if url_content.startswith("cli/"):
                 cli_mode = True
                 rest = url_content[4:]
@@ -132,9 +123,6 @@ def main():
         logger.error("Cannot use --appid and .zip files together. Choose one.")
         return None
 
-    # -------------------------------------------------------------------------
-    # CLI Mode Execution
-    # -------------------------------------------------------------------------
     if cli_mode and (command_line_zips or command_line_appid):
         if cli_mode and sys.platform == "linux":
             if command_line_appid:
@@ -155,9 +143,6 @@ def main():
             logger.info(f"Processing {len(command_line_zips)} ZIPs via CLI")
             return run_cli_mode(app, command_line_zips, logger)
 
-    # -------------------------------------------------------------------------
-    # GUI Mode Initialization
-    # -------------------------------------------------------------------------
 
     config_path = get_user_config_path()
     try:
@@ -171,7 +156,6 @@ def main():
     except OSError as e:
         logger.error(f"Startup I/O error (Config/Backup): {e}")
 
-    # 2. Settings & Theme
     settings = get_settings()
     accent_color = settings.value("accent_color", "#C06C84")
     bg_color = settings.value("background_color", "#000000")
@@ -187,13 +171,11 @@ def main():
     else:
         font_to_use = create_font_from_settings(settings)
 
-    # 3. GreenLuma Check
     try:
         fix_greenluma_offline_mode()
     except OSError as e:
         logger.warning(f"Failed to check GreenLuma status: {e}")
 
-    # 4. Apply Appearance
     font_ok, font_info = update_appearance(
         app, accent_color, bg_color, font=font_to_use, font_file=font_file
     )
@@ -202,17 +184,11 @@ def main():
     else:
         logger.warning(f"Failed to load custom font: '{str(font_info)}'")
 
-    # -------------------------------------------------------------------------
-    # Main Window Launch
-    # -------------------------------------------------------------------------
     try:
         main_win = MainWindow()
         main_win.show()
         logger.info("Main window displayed successfully.")
 
-        # ---------------------------------------------------------------------
-        # Post-Launch Processing
-        # ---------------------------------------------------------------------
         if command_line_zips or command_line_appid:
 
             def threaded_manifest_download(appid):
@@ -226,8 +202,6 @@ def main():
                         logger.error(f"Failed to download manifest: {error}")
                         return
 
-                    # Schedule the UI update on the main thread
-                    # We use QMetaObject.invokeMethod to safely cross thread boundaries
                     QMetaObject.invokeMethod(
                         main_win,
                         "add_job_safely",

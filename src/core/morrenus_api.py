@@ -18,7 +18,6 @@ BASE_URL = "https://hubcapmanifest.com/api/v1"
 DEFAULT_SEARCH_LIMIT = 100
 MAX_SEARCH_LIMIT = 100
 
-# Error messages for specific HTTP status codes
 API_ERROR_MESSAGES = {
     401: "Invalid or missing API key. Please check your credentials in Settings.",
     403: "Access denied. Your account may be blocked or the App ID is not accessible.",
@@ -38,16 +37,14 @@ class SSLAdapter(HTTPAdapter):
         ctx = create_urllib3_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        # Try to set a more compatible set of ciphers
         try:
             ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
         except ssl.SSLError:
-            pass  # Some systems don't support SECLEVEL
+            pass
         kwargs["ssl_context"] = ctx
         return super().init_poolmanager(*args, **kwargs)
 
 
-# Initialize Session
 _session = requests.Session()
 _session.verify = False
 _session.mount("https://", SSLAdapter())
@@ -73,11 +70,9 @@ def _handle_request_exception(e: Exception, context: str) -> str:
         response = e.response
         status_code = response.status_code if response else "N/A"
 
-        # Return mapped user-friendly error if exists
         if isinstance(status_code, int) and status_code in API_ERROR_MESSAGES:
             return API_ERROR_MESSAGES[status_code]
 
-        # Try to get detail from API response
         try:
             if response:
                 error_detail = response.json().get("detail", response.text)
@@ -181,8 +176,6 @@ def get_user_stats() -> Dict:
     Retrieves user statistics.
     """
     logger.info("Fetching user stats")
-    # API key is passed in headers by _make_json_request, but some endpoints
-    # might require it in query params (legacy). Adding both to be safe based on original code.
     settings = get_settings()
     api_key = settings.value("morrenus_api_key", "", type=str)
 
@@ -230,7 +223,6 @@ def download_manifest(app_id: str) -> Tuple[Optional[str], Optional[str]]:
         return str(save_path), None
 
     except Exception as e:
-        # Cleanup partial download
         if save_path.exists():
             try:
                 os.remove(save_path)

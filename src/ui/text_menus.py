@@ -12,7 +12,6 @@ from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import urwid
 
-# Handle Windows specific curses requirements
 if sys.platform == "win32":
     try:
         import windows_curses
@@ -37,7 +36,6 @@ class BaseTextMenu:
 
     def run(self) -> Any:
         """Run the menu and return the result."""
-        # Return early if result was set during __init__ (auto-skip case)
         if self.result is not None:
             return self.result
 
@@ -215,7 +213,6 @@ class DepotSelectionMenu(CheckboxSelectionMenu):
         self.items_map = depots
         self.selected_depots = self.selected_items
 
-        # Auto-skip when only one depot is available
         if len(self.items_map) == 1:
             depot_id = list(self.items_map.keys())[0]
             depot_desc = self.items_map[depot_id].get("desc", "Unknown")
@@ -335,7 +332,6 @@ class SteamLibraryMenu(BaseTextMenu):
         self._radio_group = []
         self._selected_path = library_paths[0] if library_paths else None
 
-        # Auto-skip when only one library is available
         if len(self.library_paths) == 1:
             logger.info(f"Auto-selected single Steam library: {self._selected_path}")
             self.result = self._selected_path
@@ -347,7 +343,6 @@ class SteamLibraryMenu(BaseTextMenu):
             item = self._create_library_item(path)
             items.append(item)
 
-        # Add confirm button at the end
         self._append_confirm_button(items, self._on_confirm_pressed)
 
         instructions = "↑/↓: Navigate  Enter: Confirm  Q: Cancel"
@@ -393,22 +388,18 @@ class DestinationPathMenu(BaseTextMenu):
 
     def _build_menu(self) -> None:
         """Build the path selection menu."""
-        # Current path display
         path_label = urwid.Text(("title", "Current Path:"))
         path_display = urwid.Text(("default", f"  {self.current_path}"))
 
-        # Navigation options
         nav_options = urwid.Text(("info", "\nOptions:"))
         opt1 = urwid.Text("  [Enter] - Use current path")
         opt2 = urwid.Text("  [Type]  - Enter new path")
         opt3 = urwid.Text("  [H]     - Go to home directory (~)")
         opt4 = urwid.Text("  [Q]     - Cancel")
 
-        # Edit widget for path input
         edit_label = urwid.Text(("title", "\nEnter path:"))
         self.edit = urwid.Edit("", self.current_path)
 
-        # Create pile
         pile = urwid.Pile(
             [
                 path_label,
@@ -459,7 +450,6 @@ class DestinationPathMenu(BaseTextMenu):
         raise urwid.ExitMainLoop()
 
 
-# Convenience functions
 
 
 def _create_and_run_menu(menu_class, *args, **kwargs) -> Any:

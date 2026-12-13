@@ -33,7 +33,6 @@ class SteamlessResumeDialog(QDialog):
         self.setMinimumHeight(300)
         self.setModal(True)
 
-        # Main layout container
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(20, 20, 20, 20)
         self.layout.setSpacing(15)

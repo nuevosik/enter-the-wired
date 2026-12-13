@@ -11,7 +11,6 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from utils.helpers import get_base_path
 
-# Constants
 APP_NAME = "accela"
 MAX_PREVIOUS_LOGS = 4
 
@@ -26,7 +25,6 @@ class QtLogHandler(QObject, logging.Handler):
 
     def __init__(self):
         super().__init__()
-        # Initialize QObject part of the mixin
         QObject.__init__(self)
         logging.Handler.__init__(self)
 
@@ -38,19 +36,15 @@ class QtLogHandler(QObject, logging.Handler):
             msg = self.format(record)
             self.new_record.emit(msg)
         except RuntimeError:
-            # Qt object has been deleted
             pass
 
     def flush(self) -> None:
-        # No-op to avoid issues with deleted Qt objects
         pass
 
     def close(self) -> None:
-        # No-op to avoid issues with deleted Qt objects
         pass
 
 
-# Global handler instance
 qt_log_handler = QtLogHandler()
 _current_log_name: Optional[str] = None
 _log_dir = get_base_path() / "logs"
@@ -64,7 +58,7 @@ def _create_file_handler(log_path: Path) -> Optional[logging.FileHandler]:
     try:
         handler = logging.FileHandler(
             log_path,
-            mode="w",  # Create new file for each session
+            mode="w",
             encoding="utf-8",
             delay=False,
         )
@@ -79,10 +73,8 @@ def _create_file_handler(log_path: Path) -> Optional[logging.FileHandler]:
 
 def setup_logging() -> logging.Logger:
     """Setup logging with timestamped log files."""
-    # Clean up old logs on launch
     cleanup_old_logs()
 
-    # Get the timestamped log path
     log_path = get_log_path()
     system_platform = platform.system()
     formatter = logging.Formatter(
@@ -91,10 +83,8 @@ def setup_logging() -> logging.Logger:
 
     handlers: List[logging.Handler] = []
 
-    # 1. File Handler (Main Path)
     file_handler = _create_file_handler(log_path)
 
-    # 2. File Handler (Fallback to TEMP if main fails)
     if not file_handler:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         temp_dir = Path(os.environ.get("TEMP", os.getcwd()))
@@ -105,36 +95,28 @@ def setup_logging() -> logging.Logger:
     if file_handler:
         handlers.append(file_handler)
 
-    # Console Handler
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(formatter)
     handlers.append(console_handler)
 
-    # Qt Handler
     qt_log_handler.setLevel(logging.INFO)
     qt_log_handler.setFormatter(formatter)
     handlers.append(qt_log_handler)
 
-    # Configure root logger
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.DEBUG)
 
-    # Reduce noise from third-party libraries when offline
     logging.getLogger("CMServerList").setLevel(logging.CRITICAL)
 
-    # Clear existing handlers to avoid duplicates
     for handler in root_logger.handlers[:]:
         root_logger.removeHandler(handler)
 
-    # Add new handlers
     for handler in handlers:
         root_logger.addHandler(handler)
 
-    # Re-acquire logger after config
     local_logger = logging.getLogger(__name__)
 
-    # Log configuration details
     local_logger.info("Logging Initialized")
     local_logger.info("Platform: %s", system_platform)
     local_logger.info("Python: %s", sys.version)
@@ -152,7 +134,7 @@ def open_log_directory() -> bool:
 
     try:
         system = platform.system().lower()
-        cmd = ["xdg-open"]  # Default for Linux/Unix
+        cmd = ["xdg-open"]
 
         if system == "windows":
             cmd = ["explorer"]
@@ -172,16 +154,13 @@ def get_log_path() -> Path:
     try:
         _log_dir.mkdir(parents=True, exist_ok=True)
     except OSError:
-        # Fallback to temp directory
         temp_dir = Path(os.environ.get("TEMP", os.getcwd())) / "logs" / APP_NAME
         temp_dir.mkdir(parents=True, exist_ok=True)
         _log_dir = temp_dir
 
-    # Base name with timestamp
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     base_name = f"{APP_NAME}_{timestamp}"
 
-    # Find next available filename
     counter = 1
     while True:
         if counter == 1:
@@ -208,16 +187,13 @@ def cleanup_old_logs() -> None:
     if not log_dir.exists():
         return
 
-    # Get all app specific .log files
     log_files = [f for f in log_dir.glob(f"{APP_NAME}*.log") if f.is_file()]
 
     if not log_files:
         return
 
-    # Sort by modification time (newest first)
     log_files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
 
-    # Keep only the N most recent files
     for old_log in log_files[MAX_PREVIOUS_LOGS:]:
         try:
             old_log.unlink()

@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 try:
     from core.steam_api import batched_get_product_info
 except ImportError:
-    # For testing purposes
     batched_get_product_info = None
 
 
@@ -21,12 +20,11 @@ class ManifestCheckTask(QObject):
     with current Steam API manifest data without updating the database.
     """
 
-    # Signals
-    game_update_checked = pyqtSignal(str, str)  # (appid, update_status)
-    progress = pyqtSignal(int, int)  # (current, total)
-    batch_progress = pyqtSignal(int, int)  # (current_batch, total_batches)
+    game_update_checked = pyqtSignal(str, str)
+    progress = pyqtSignal(int, int)
+    batch_progress = pyqtSignal(int, int)
     completed = pyqtSignal()
-    error = pyqtSignal(tuple)  # (Exception, message, traceback)
+    error = pyqtSignal(tuple)
 
     def __init__(self, games_list):
         """
@@ -46,17 +44,14 @@ class ManifestCheckTask(QObject):
             total_games = len(self.games_list)
             checked_games = 0
 
-            # Collect all valid appids
             valid_games = []
             for game in self.games_list:
-                # Check if task was stopped
                 if not self._is_running:
                     logger.debug("Update check task was stopped, exiting")
                     return
 
                 appid = game.get("appid")
 
-                # Skip invalid appids
                 if not appid or appid in ("0", "N/A", "unknown"):
                     logger.debug(f"Skipping update check for invalid appid: {appid}")
                     checked_games += 1
@@ -71,7 +66,6 @@ class ManifestCheckTask(QObject):
 
             logger.info(f"Valid games to check: {len(valid_games)}")
 
-            # Read tokens from depot files for token-gated apps
             access_tokens = {}
             for game in valid_games:
                 appid = game.get("appid")
@@ -85,18 +79,15 @@ class ManifestCheckTask(QObject):
                     except OSError:
                         pass
 
-            # Use batched API call for all valid games
             appid_list = [game["appid"] for game in valid_games]
             batch_size = 20
             rate_limit_delay = 0.3
 
-            # Calculate number of batches for progress reporting
             num_batches = (len(appid_list) + batch_size - 1) // batch_size
             logger.info(
                 f"Will process {len(appid_list)} appids in {num_batches} batches"
             )
 
-            # Fetch all data in batched calls
             if batched_get_product_info is None:
                 logger.warning(
                     "batched_get_product_info is not available; skipping API fetch and assuming no data."
@@ -116,20 +107,16 @@ class ManifestCheckTask(QObject):
                 logger.debug("Update check task was stopped after batched fetch")
                 return
 
-            # Process each game with the batched results
             for game in valid_games:
-                # Check if task was stopped
                 if not self._is_running:
                     break
 
                 appid = game.get("appid")
 
                 try:
-                    # Use batched results to determine update status
                     update_status = self._check_game_update_with_batched_data(
                         game, batched_results
                     )
-                    # Emit signal with results
                     self.game_update_checked.emit(appid, update_status)
 
                 except Exception as e:
@@ -162,20 +149,16 @@ class ManifestCheckTask(QObject):
         """
         appid = game_data.get("appid")
 
-        # Skip if no valid appid
         if not appid or appid in ("0", "N/A", "unknown"):
             return "cannot_determine"
 
-        # Read saved manifest ID from depot file
         depots_dir = Path(get_base_path()) / "depots"
         depot_file = depots_dir / f"{appid}.depot"
 
         if not depot_file.exists():
-            # No saved manifest file, cannot determine version
             logger.debug(f"Depot file not found for app {appid}: {depot_file}")
             return "cannot_determine"
 
-        # Read the saved manifest ID
         try:
             with open(depot_file, "r") as f:
                 content = f.read().strip()
@@ -198,26 +181,21 @@ class ManifestCheckTask(QObject):
             logger.error(f"Error reading depot file {depot_file}: {e}")
             return "cannot_determine"
 
-        # Get current manifest from batched results
         try:
-            # Look for the appid in batched results
             if appid not in batched_results:
                 logger.debug(f"App {appid} not found in batched results")
                 return "cannot_determine"
 
             steam_client_data = batched_results[appid]
 
-            # Look for the manifest ID in the response
             if steam_client_data and steam_client_data.get("depots"):
                 depots = steam_client_data.get("depots", {})
 
-                # Find the matching depot
                 if saved_main_depot_id in depots:
                     depot_info = depots[saved_main_depot_id]
                     current_manifest_id = depot_info.get("manifest_id")
 
                     if current_manifest_id:
-                        # Compare manifest IDs
                         if saved_manifest_id != current_manifest_id:
                             logger.info(
                                 f"Update available for app {appid}: saved={saved_manifest_id}, current={current_manifest_id}"

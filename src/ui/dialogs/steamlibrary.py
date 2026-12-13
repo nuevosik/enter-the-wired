@@ -36,20 +36,16 @@ class SteamLibraryDialog(QDialog):
 
         self.list_widget = QListWidget()
 
-        # Fix for overlapping items
         self.list_widget.setUniformItemSizes(True)
         self.list_widget.setSpacing(2)
 
-        # Populate list with sorted paths
         for path in sorted(library_paths):
             item = QListWidgetItem(path)
-            # Explicitly set size hint to prevent overlap
             item.setSizeHint(QSize(0, 24))
             self.list_widget.addItem(item)
 
         layout.addWidget(self.list_widget)
 
-        # Select first item by default if available
         if self.list_widget.count() > 0:
             self.list_widget.setCurrentRow(0)
 

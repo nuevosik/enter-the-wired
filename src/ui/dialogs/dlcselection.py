@@ -20,7 +20,6 @@ logger = logging.getLogger(__name__)
 class DlcSelectionDialog(QDialog):
     def __init__(self, dlcs, parent=None):
         super().__init__(parent)
-        # Platform-specific title
         if sys.platform == "linux":
             title = "Select DLC for SLSsteam Wrapper"
         else:
@@ -36,7 +35,6 @@ class DlcSelectionDialog(QDialog):
         self.list_widget = QListWidget()
         self.list_widget.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
 
-        # Fix for overlapping items on Windows
         self.list_widget.setUniformItemSizes(True)
         self.list_widget.setSpacing(2)
 
@@ -45,7 +43,6 @@ class DlcSelectionDialog(QDialog):
             item = QListWidgetItem(item_text)
             item.setData(Qt.ItemDataRole.UserRole, dlc_id)
             item.setCheckState(Qt.CheckState.Unchecked)
-            # Explicitly set size hint to prevent overlap
             item.setSizeHint(QSize(0, 24))
             self.list_widget.addItem(item)
 

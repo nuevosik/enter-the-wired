@@ -34,7 +34,6 @@ class LainMinigameDialog(QDialog):
         self.resize(800, 600)
         self.setMinimumSize(600, 500)
 
-        # UI Elements
         self.score_label: Optional[ScaledFontLabel] = None
         self.level_label: Optional[ScaledFontLabel] = None
         self.completed_label: Optional[ScaledFontLabel] = None
@@ -48,7 +47,6 @@ class LainMinigameDialog(QDialog):
         self.message_timer: Optional[QTimer] = None
         self.bonus_timer: Optional[QTimer] = None
 
-        # Game state
         self.score = 0
         self.level = 1
         self.time_left = 0.0
@@ -257,8 +255,8 @@ class LainMinigameDialog(QDialog):
         commands_layout = QGridLayout()
 
         self.command_buttons = []
-        for i in range(4):  # 4 rows
-            for j in range(3):  # 3 columns
+        for i in range(4):
+            for j in range(3):
                 btn = ScaledButton("")
                 btn.setMinimumHeight(30)
                 btn.setSizePolicy(
@@ -283,16 +281,13 @@ class LainMinigameDialog(QDialog):
 
     def _setup_timers(self) -> None:
         """Initialize game timers."""
-        # Main game loop (100ms for smooth UI updates)
         self.game_timer = QTimer()
         self.game_timer.timeout.connect(self.update_timer)
 
-        # Flavor text timer
         self.message_timer = QTimer()
         self.message_timer.timeout.connect(self.add_terminal_message)
         self.message_timer.setInterval(3000)
 
-        # Bonus time accumulator
         self.bonus_timer = QTimer()
         self.bonus_timer.timeout.connect(self.add_bonus_time)
         self.bonus_timer.setInterval(200)
@@ -357,12 +352,10 @@ class LainMinigameDialog(QDialog):
         if self.target_label:
             self.target_label.setText(f"TARGET SEQUENCE: {self.current_target}")
 
-        # Prepare button labels
         button_cmds = list(self.current_commands)
         all_cmds = list(self.commands_pool)
         random.shuffle(all_cmds)
 
-        # Fill remaining slots with random commands
         for cmd in all_cmds:
             if len(button_cmds) >= 12:
                 break

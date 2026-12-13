@@ -20,7 +20,7 @@ class CreditsDialog(QDialog):
         self.setWindowTitle("Credits")
         self.setMinimumWidth(400)
         self.setMinimumHeight(250)
-        self.resize(400, 342)  # Set exact size as requested
+        self.resize(400, 342)
         self.settings = get_settings()
         self.main_layout = QVBoxLayout(self)
         self.main_window = parent
@@ -28,7 +28,6 @@ class CreditsDialog(QDialog):
 
         logger.debug("Opening CreditsDialog.")
 
-        # Apply styling (match settings dialog)
         self.setStyleSheet(
             f"""
             QGroupBox {{
@@ -37,10 +36,8 @@ class CreditsDialog(QDialog):
         """
         )
 
-        # Create credits content
         self._create_credits_content()
 
-        # Dialog buttons
         close_button = QPushButton("Close")
         close_button.clicked.connect(self.reject)
         self.main_layout.addWidget(close_button)
@@ -51,23 +48,19 @@ class CreditsDialog(QDialog):
         credits_layout = QVBoxLayout(credits_widget)
         credits_layout.setContentsMargins(15, 15, 15, 15)
 
-        # --- Credits Information ---
         credits_group = QGroupBox("Credits")
         credits_info_layout = QVBoxLayout()
 
-        # Developer information
         dev_label = QLabel("Developed by: Lain Iwakura")
         dev_label.setStyleSheet(
             f"font-size: 14px; font-weight: bold; color: {self.accent_color};"
         )
         credits_info_layout.addWidget(dev_label)
 
-        # Address information
         address_label = QLabel("Address: Mimorigasaka, Setagaya Ward, Tokyo")
         address_label.setStyleSheet("font-size: 12px; margin-top: 10px;")
         credits_info_layout.addWidget(address_label)
 
-        # Phone information
         phone_label = QLabel("Phone: 858-924-0180")
         phone_label.setStyleSheet("font-size: 12px; margin-top: 5px;")
         credits_info_layout.addWidget(phone_label)
@@ -75,7 +68,6 @@ class CreditsDialog(QDialog):
         credits_group.setLayout(credits_info_layout)
         credits_layout.addWidget(credits_group)
 
-        # --- Special Thanks ---
         special_thanks_group = QGroupBox("Special Thanks")
         special_thanks_layout = QVBoxLayout()
 

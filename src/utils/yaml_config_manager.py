@@ -10,7 +10,6 @@ from utils.settings import get_settings
 
 logger = logging.getLogger(__name__)
 
-# Note: helpers keep repeated guard/IO logic centralized for clarity.
 
 
 def _config_management_enabled() -> bool:
@@ -86,7 +85,6 @@ def _create_backup(config_path: Path) -> bool:
 
         backup_path = config_path.with_suffix(BACKUP_SUFFIX)
 
-        # Check if backup already exists and new file is smaller
         if backup_path.exists():
             new_size = config_path.stat().st_size
             backup_size = backup_path.stat().st_size
@@ -114,10 +112,8 @@ def _atomic_write(config_path: Path, content: str) -> bool:
     """Atomically write content to config file using a temporary file."""
     temp_path = config_path.with_suffix(config_path.suffix + ".tmp")
     try:
-        # Write to temp file in same directory
         with open(temp_path, "w", encoding="utf-8") as f:
             f.write(content)
-        # Atomic replace
         os.replace(temp_path, config_path)
         return True
     except OSError as e:
@@ -151,7 +147,6 @@ def update_yaml_boolean_value(config_path: Path, key: str, value: bool) -> bool:
         with open(config_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        # Regex pattern to match the key with its current value
         pattern = re.compile(
             r"^(\s*)"
             + re.escape(key)
@@ -167,18 +162,14 @@ def update_yaml_boolean_value(config_path: Path, key: str, value: bool) -> bool:
         indent = match.group(1)
         old_value = match.group(2)
 
-        # Always use yes/no format for SLSsteam compatibility
         new_value = "yes" if value else "no"
 
-        # Check if already set correctly
         if old_value.lower() == new_value.lower():
             logger.debug(f"Key '{key}' is already set to {new_value}")
             return False
 
-        # Create replacement string preserving indentation
         replacement = f"{indent}{key}: {new_value}"
 
-        # Replace only the matched line
         new_content = pattern.sub(replacement, content)
 
         if not _atomic_write(config_path, new_content):
@@ -266,24 +257,20 @@ def _remove_matching_entry(
 
 def _fix_additional_apps_indentation(content: str) -> Tuple[str, bool]:
     """Fix indentation of AdditionalApps list items."""
-    # Find AdditionalApps section
     additional_apps_pattern = re.compile(r"^AdditionalApps:\s*$", re.MULTILINE)
     section_start = _get_section_start(content, additional_apps_pattern)
     if section_start is None:
         return content, False
 
-    # Look for next top-level key
     next_key_pattern = re.compile(r"^[A-Za-z]", re.MULTILINE)
     section_end = _get_section_end(content, section_start, next_key_pattern)
 
     section_content = content[section_start:section_end]
 
-    # Pattern to find misaligned items: "- item" or "-item"
     misaligned_item_pattern = re.compile(
         r"(^)(\s*)-(\s*)([^\n#]+?)(?=\s*(?:#|$))", re.MULTILINE
     )
 
-    # Fix items by adding 2-space indentation
     fixed_section = misaligned_item_pattern.sub(r"\1  - \4", section_content)
 
     if fixed_section != section_content:
@@ -317,7 +304,6 @@ def _fix_app_tokens_indentation(content: str) -> Tuple[str, bool]:
     next_key_pattern = re.compile(r"^[A-Za-z][A-Za-z0-9]*:\s*$", re.MULTILINE)
     next_match = next_key_pattern.search(after_section)
 
-    # Find the last token entry to determine end of section
     last_token_pattern = re.compile(r"^\s*\d+\s*:\s*[^\n]*$", re.MULTILINE)
     last_token_matches = list(last_token_pattern.finditer(after_section))
 
@@ -392,7 +378,6 @@ def _append_to_additional_apps(
     remaining = content[start_pos:]
     lines = remaining.split("\n")
 
-    # Find position after the last list item
     last_item_end = start_pos
     for i, line in enumerate(lines):
         stripped = line.strip()
@@ -425,7 +410,6 @@ def add_additional_app(config_path: Path, app_id: str, comment: str = "") -> boo
 
         fixed_content, _ = _fix_additional_apps_indentation(content)
 
-        # Check if AppID already exists
         app_id_pattern = re.compile(
             rf"^\s*-\s*{re.escape(app_id)}\s*(?:#.*)?$", re.MULTILINE
         )
@@ -441,7 +425,6 @@ def add_additional_app(config_path: Path, app_id: str, comment: str = "") -> boo
                 fixed_content, app_id, comment, match
             )
         else:
-            # Create new AdditionalApps section
             if comment:
                 entry = f"AdditionalApps:\n  - {app_id}   # {comment}\n"
             else:
@@ -488,7 +471,6 @@ def add_dlc_data(
         match = dlc_data_pattern.search(content)
 
         if not match:
-            # Create new DlcData section
             new_entry = f'DlcData:\n  {parent_app_id}:\n    {dlc_id}: "{dlc_name}"\n'
             new_content = content + "\n" + new_entry
             return _atomic_write_and_log(
@@ -497,14 +479,12 @@ def add_dlc_data(
 
         dlc_data_end = match.end()
 
-        # Find parent AppID under DlcData
         parent_pattern = re.compile(
             rf"^(\s*){re.escape(parent_app_id)}:\s*$", re.MULTILINE
         )
         parent_match = parent_pattern.search(content, dlc_data_end)
 
         if not parent_match:
-            # Add new parent AppID section under DlcData
             remaining = content[dlc_data_end:]
             next_key_pattern = re.compile(r"^[A-Za-z]", re.MULTILINE)
             next_match = next_key_pattern.search(remaining)
@@ -518,12 +498,10 @@ def add_dlc_data(
                 config_path, new_content, dlc_name, dlc_id, parent_app_id
             )
 
-        # Parent exists, check for DLC
         parent_line_end = parent_match.end()
         parent_indent = len(parent_match.group(1))
         remaining = content[parent_line_end:]
 
-        # Find scope of this parent block
         next_parent_pattern = re.compile(
             rf"^(\s{{{parent_indent}}})[0-9]", re.MULTILINE
         )
@@ -533,7 +511,6 @@ def add_dlc_data(
             parent_section = remaining[: next_match.start()]
             insert_pos = parent_line_end + next_match.start()
         else:
-            # Until end of DlcData or EOF
             after_dlcdata = content[dlc_data_end:]
             end_match = re.compile(r"^[A-Za-z]", re.MULTILINE).search(after_dlcdata)
             if end_match:
@@ -549,7 +526,6 @@ def add_dlc_data(
             logger.debug(f"DLC '{dlc_id}' already exists under AppID '{parent_app_id}'")
             return False
 
-        # Build new DLC entry with proper indentation
         new_entry = f'{" " * (parent_indent + 2)}{dlc_id}: "{dlc_name}"\n'
         new_content = content[:insert_pos] + new_entry + content[insert_pos:]
 
@@ -591,7 +567,6 @@ def add_app_token(config_path: Path, app_id: str, token: str) -> bool:
             new_entry = f"AppTokens:\n  {app_id}: {token}\n"
             return _atomic_write(config_path, content + new_entry)
 
-        # Fix indentation FIRST
         fixed_content, _ = _fix_app_tokens_indentation(content)
         content = fixed_content
 
@@ -606,7 +581,6 @@ def add_app_token(config_path: Path, app_id: str, token: str) -> bool:
             if existing_token == token:
                 return False
 
-            # Update existing token
             tokens_start = content.find("AppTokens:")
             line_start = tokens_start + len("AppTokens:\n") + existing_match.start()
             line_end = line_start + len(existing_match.group(0))
@@ -617,7 +591,6 @@ def add_app_token(config_path: Path, app_id: str, token: str) -> bool:
                 return True
             return False
 
-        # Add new token
         new_token_line = f"  {app_id}: {token}"
         token_line_pattern = re.compile(
             r"(^AppTokens:\n)( {2}\S+:[^\n]*)", re.MULTILINE
@@ -798,7 +771,6 @@ def add_fake_app_id(
         match = fake_appids_pattern.search(content)
 
         if match:
-            # Append to existing section
             section_start = match.end()
             if section_start < len(content) and content[section_start] == "\n":
                 section_start += 1

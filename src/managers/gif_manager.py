@@ -30,20 +30,17 @@ class ProgressDialog(QDialog):
     """Progress dialog for GIF processing"""
 
     def __init__(self, parent=None):
-        # Don't rely on main window - use QApplication.activeWindow() or None
         super().__init__(parent)
         self.setWindowTitle("Processing GIFs")
         self.setModal(True)
         self.setMinimumWidth(400)
 
-        # Set window flags to make it a standalone dialog
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.WindowTitleHint
             | Qt.WindowType.CustomizeWindowHint
         )
 
-        # Make sure it stays on top during processing
         self.setWindowModality(Qt.WindowModality.ApplicationModal)
 
         layout = QVBoxLayout()
@@ -89,10 +86,8 @@ class GIFManager:
         self.disable_color_gifs = self.settings.value(
             "disable_color_gifs", False, type=bool
         )
-        # Store the current disable_color_gifs setting for comparison
         self._current_disable_color_gifs = self.disable_color_gifs
         self.regenerate_anyway = False
-        # Don't create progress dialog here - create it when needed
         self.progress_dialog = None
         self._is_processing = False
 
@@ -101,7 +96,6 @@ class GIFManager:
         if self.main_window and self.main_window.isVisible():
             self.progress_dialog = ProgressDialog(self.main_window)
         else:
-            # Create without parent
             self.progress_dialog = ProgressDialog()
             self.progress_dialog.center_on_screen()
         return self.progress_dialog
@@ -119,10 +113,8 @@ class GIFManager:
         try:
             output_dir.mkdir(exist_ok=True)
 
-            # Clean up old hex files and non-standard colorized files
             self._cleanup_old_files(output_dir)
 
-            # Find all unique GIFs across input directories (first found wins)
             input_dirs = [get_base_path() / "gifs" / "custom", Paths.resource("gif")]
 
             gif_list = self._find_unique_gifs(input_dirs)
@@ -136,11 +128,9 @@ class GIFManager:
                 f"Found {len(gif_list)} unique GIFs across {len(input_dirs)} directories"
             )
 
-            # Create color-specific subdirectory
             color_subdir = output_dir / accent_color.lstrip("#")
             color_subdir.mkdir(exist_ok=True)
 
-            # Check if disable_color_gifs setting has changed
             setting_changed = self._check_disable_color_gifs_setting_changed(
                 color_subdir
             )
@@ -149,7 +139,6 @@ class GIFManager:
                 gif_list, input_dirs, color_subdir
             )
 
-            # Force regeneration if disable_color_gifs setting has changed
             if setting_changed or self.regenerate_anyway:
                 logger.info("disable_color_gifs setting changed, forcing regeneration")
                 regeneration_needed = True
@@ -160,7 +149,6 @@ class GIFManager:
                 self._is_processing = False
                 return
 
-            # pt.r stop being stupid, it continues if regeneration_needed is false here
             QTimer.singleShot(
                 100,
                 lambda: self._process_with_progress(
@@ -175,26 +163,20 @@ class GIFManager:
         self, gif_list, input_dirs, color_subdir, output_dir, accent_color
     ):
         """Process GIFs with progress updates"""
-        # Create and show progress dialog
-        # Use local variable to avoid shared state issues if re-entered (though _is_processing prevents that)
         progress_dialog = self._create_progress_dialog()
         progress_dialog.show()
 
         try:
-            # Process events to ensure dialog is displayed
             QApplication.processEvents()
 
             message = f"{'Copying' if self.disable_color_gifs else 'Colorizing'} {len(gif_list)} GIFs"
             logger.info(message)
             start_time = time.time()
 
-            # Update progress dialog
             progress_dialog.update_progress(0, len(gif_list), message)
 
-            # Process events to update the dialog
             QApplication.processEvents()
 
-            # Use parallel processing
             completed_count = self._process_gifs_parallel_with_progress(
                 gif_list, input_dirs, color_subdir, accent_color, progress_dialog
             )
@@ -207,21 +189,18 @@ class GIFManager:
 
             self._write_hashes_file(color_subdir)
 
-            # Update the disable_color_gifs setting file after processing
             self._update_disable_color_gifs_setting(color_subdir)
 
             self._update_color_symlinks(gif_list, color_subdir, output_dir)
 
             self.regenerate_anyway = False
 
-            # Only reload movies if main window exists and is visible
             if self.main_window and hasattr(self.main_window.ui_state, "reload_movies"):
                 self.main_window.ui_state.reload_movies()
 
         except Exception as e:
             logger.error(f"Error during GIF processing: {e}")
         finally:
-            # Close progress dialog
             if progress_dialog:
                 progress_dialog.accept()
             self._is_processing = False
@@ -268,12 +247,10 @@ class GIFManager:
         """
         setting_file = color_subdir / "disable_color_gifs_setting.txt"
 
-        # First check if colorized directory exists and has GIFs
         if not color_subdir.exists():
             logger.debug(f"Color subdirectory doesn't exist: {color_subdir}")
             return True
 
-        # Check if there are any GIFs in the directory
         has_gifs = any(file.suffix.lower() == ".gif" for file in color_subdir.iterdir())
         if not has_gifs:
             logger.debug(f"No GIFs found in color subdirectory: {color_subdir}")
@@ -283,13 +260,12 @@ class GIFManager:
             logger.debug(
                 f"No previous disable_color_gifs setting file found at {setting_file}"
             )
-            return True  # No previous setting, so we need to process
+            return True
 
         try:
             with open(setting_file, "r") as f:
                 previous_setting = f.read().strip()
 
-            # Convert to boolean - handle both "1"/"0" and "True"/"False" formats
             if previous_setting in ["1", "True", "true"]:
                 previous_bool = True
             elif previous_setting in ["0", "False", "false"]:
@@ -325,7 +301,6 @@ class GIFManager:
         setting_file = color_subdir / "disable_color_gifs_setting.txt"
 
         try:
-            # Store as 1 for True, 0 for False
             setting_value = "1" if self.disable_color_gifs else "0"
             with open(setting_file, "w") as f:
                 f.write(setting_value)
@@ -384,7 +359,6 @@ class GIFManager:
         """
         logger.info("Batch checking for regeneration needs...")
 
-        # Load existing hashes
         existing_hashes = self._load_hashes(color_subdir)
         needs_regeneration = False
 
@@ -396,12 +370,10 @@ class GIFManager:
             input_path = source_dir / gif_name
             output_path = color_subdir / gif_name
 
-            # Check if regeneration is needed
             if self._should_regenerate_gif(
                 input_path, output_path, gif_name, existing_hashes
             ):
                 needs_regeneration = True
-                # We can break early if we find at least one that needs regeneration
                 break
 
         return needs_regeneration
@@ -454,7 +426,6 @@ class GIFManager:
 
         logger.info(f"Processing with {max_workers} workers")
 
-        # Prepare batch data - pass only serializable data
         batch_data = self._build_gif_batch_data(
             gif_list, input_dirs, color_subdir, accent_color
         )
@@ -505,12 +476,10 @@ class GIFManager:
         """
         Process a single GIF in a thread with hash-based caching
         """
-        # Convert back to Path objects for operations
         input_path = Path(input_path)
         output_path = Path(output_path)
         output_dir = output_path.parent
 
-        # Check if we need to regenerate
         if output_path.exists():
             source_hash = self._calculate_gif_hash(input_path)
             existing_hash = _get_stored_hash(output_dir, gif_name)
@@ -519,7 +488,6 @@ class GIFManager:
                 logger.debug(f"Using cached: {output_path.name}")
                 return True
 
-        # Process the GIF based on the disable_color_gifs flag
         if disable_color_gifs:
             return self._copy_gif_directly(input_path, output_path, gif_name)
         else:
@@ -534,14 +502,12 @@ class GIFManager:
         start_time = time.time()
 
         try:
-            # Parse target color
             target_rgb = tuple(
                 int(accent_color.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)
             )
             target_h, target_s, target_v = self._rgb_to_hsv(*target_rgb)
 
             with Image.open(input_path) as gif:
-                # Extract all frames
                 frames = []
                 frame_durations = []
                 original_info = gif.info.copy()
@@ -565,7 +531,6 @@ class GIFManager:
                     processed_frames, frame_durations, original_info, output_path
                 )
 
-                # Store hash for this GIF in temporary storage
                 self._store_temp_hash(gif_name, input_path, output_path.parent)
 
                 elapsed = time.time() - start_time
@@ -576,7 +541,6 @@ class GIFManager:
 
         except Exception as e:
             logger.error(f"Error processing {input_path}: {e}")
-            # Fallback: copy original
             try:
                 shutil.copy2(input_path, output_path)
                 logger.info(f"Fallback copy created for: {input_path.name}")
@@ -594,10 +558,8 @@ class GIFManager:
         start_time = time.time()
 
         try:
-            # Copy the file
             shutil.copy2(input_path, output_path)
 
-            # Store hash for caching
             self._store_temp_hash(gif_name, input_path, output_path.parent)
 
             elapsed = time.time() - start_time
@@ -627,7 +589,6 @@ class GIFManager:
         """Write hashes.json"""
         hashes_path = output_dir / "hashes.json"
         try:
-            # Collect all temporary hashes
             final_hashes = {}
             for file_path in output_dir.iterdir():
                 if file_path.is_file() and file_path.suffix.lower() == ".gif":
@@ -637,12 +598,10 @@ class GIFManager:
                         try:
                             with open(hash_file, "r") as f:
                                 final_hashes[gif_name] = f.read().strip()
-                            # Clean up temp hash file
                             hash_file.unlink()
                         except Exception as e:
                             logger.warning(f"Could not read hash for {gif_name}: {e}")
 
-            # Write final hashes.json
             with open(hashes_path, "w") as f:
                 json.dump(final_hashes, f, indent=2)
             logger.info(f"Saved {len(final_hashes)} hashes to {hashes_path}")
@@ -732,7 +691,6 @@ class GIFManager:
 
     def _apply_color_transform(self, img_array, target_h, target_s, target_v):
         """Apply color transformation to image array"""
-        # Extract channels
         r, g, b, a = (
             img_array[..., 0],
             img_array[..., 1],
@@ -740,42 +698,33 @@ class GIFManager:
             img_array[..., 3],
         )
 
-        # Calculate colorfulness (std dev) for each pixel
         rgb_mean = (r + g + b) / 3.0
         rgb_std = np.sqrt(
             ((r - rgb_mean) ** 2 + (g - rgb_mean) ** 2 + (b - rgb_mean) ** 2) / 3.0
         )
 
-        # Create mask for colored pixels
         colored_mask = (a > 10) & (rgb_std > 5)
 
         if not np.any(colored_mask):
-            return img_array  # No colored pixels to process
+            return img_array
 
-        # Extract colored pixels
         colored_pixels = img_array[colored_mask]
         colored_rgb = colored_pixels[:, :3]
 
-        # Convert colored RGB to HSV
         colored_hsv = self._rgb_to_hsv_batch(colored_rgb)
 
-        # Calculate average saturation and value
         avg_s = np.mean(colored_hsv[:, 1])
         avg_v = np.mean(colored_hsv[:, 2])
 
-        # Avoid division by zero
         avg_s = max(float(avg_s), 0.001)
         avg_v = max(float(avg_v), 0.001)
 
-        # Apply transformations
         new_h = np.full(colored_hsv.shape[0], target_h)
         new_s = np.clip(colored_hsv[:, 1] * (target_s / avg_s), 0.0, 1.0)
         new_v = np.clip(colored_hsv[:, 2] * (target_v / avg_v), 0.0, 1.0)
 
-        # Convert back to RGB
         new_rgb = self._hsv_to_rgb_batch(new_h, new_s, new_v)
 
-        # Update the colored pixels
         result_array = img_array.copy()
         result_array[colored_mask, :3] = new_rgb
 
@@ -795,10 +744,8 @@ class GIFManager:
         s = np.zeros_like(mx)
         v = mx
 
-        # Avoid division by zero
         df_nonzero = df != 0
 
-        # Calculate hue
         mask_r = (mx == r) & df_nonzero
         mask_g = (mx == g) & df_nonzero
         mask_b = (mx == b) & df_nonzero
@@ -807,7 +754,6 @@ class GIFManager:
         h[mask_g] = (60 * ((b[mask_g] - r[mask_g]) / df[mask_g]) + 120) % 360
         h[mask_b] = (60 * ((r[mask_b] - g[mask_b]) / df[mask_b]) + 240) % 360
 
-        # Calculate saturation
         s[mx != 0] = df[mx != 0] / mx[mx != 0]
 
         return np.stack([h, s, v], axis=-1)
@@ -823,20 +769,18 @@ class GIFManager:
         q = v * (1 - f * s)
         t = v * (1 - (1 - f) * s)
 
-        # Initialize result arrays
         r = np.zeros_like(h)
         g = np.zeros_like(h)
         b = np.zeros_like(h)
 
-        # Assign based on hue segment
         masks = [hi == i for i in range(6)]
         conditions = [
-            (v, t, p),  # hi == 0
-            (q, v, p),  # hi == 1
-            (p, v, t),  # hi == 2
-            (p, q, v),  # hi == 3
-            (t, p, v),  # hi == 4
-            (v, p, q),  # hi == 5
+            (v, t, p),
+            (q, v, p),
+            (p, v, t),
+            (p, q, v),
+            (t, p, v),
+            (v, p, q),
         ]
 
         for i, (rr, gg, bb) in enumerate(conditions):
@@ -845,7 +789,6 @@ class GIFManager:
             g[mask] = gg[mask]
             b[mask] = bb[mask]
 
-        # Scale to 0-255 and stack
         rgb = np.stack([r * 255, g * 255, b * 255], axis=-1)
         return np.clip(rgb, 0, 255).astype(np.float32)
 
@@ -897,7 +840,6 @@ class GIFManager:
 
             if colorized_path.exists():
                 try:
-                    # On Windows NT, copy instead of symlink
                     if os.name == "nt":
                         shutil.copy2(colorized_path, symlink_path)
                         logger.debug(f"Copied {gif_name} (Windows NT system)")
@@ -925,7 +867,6 @@ class GIFManager:
             if symlink_path.exists() or symlink_path.is_symlink():
                 symlink_path.unlink()
 
-            # Create relative symlink
             target_rel = os.path.relpath(target_path, symlink_path.parent)
             symlink_path.symlink_to(target_rel)
             return True

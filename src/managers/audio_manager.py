@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class AudioManager:
-    # Constants for sound types
     SOUND_ETW = "etw"
     SOUND_LALL = "lall"
     SOUND_LOOP = "loop"
@@ -45,13 +44,11 @@ class AudioManager:
     def validate_audio_files(self):
         """Validate that audio files exist and are accessible"""
         logger.debug("Validating audio files...")
-        # Prefer WAV files but accept MP3 for the loop hum if present
         audio_files = [
             str(self._resolve_sound_path("etw.wav")),
             str(self._resolve_sound_path("lall.wav")),
         ]
 
-        # Check for loop with multiple extensions
         hz_wav = self._resolve_sound_path("loop.wav")
         hz_mp3 = self._resolve_sound_path("loop.mp3")
         if hz_wav.exists():
@@ -59,7 +56,6 @@ class AudioManager:
         elif hz_mp3.exists():
             audio_files.append(str(hz_mp3))
         else:
-            # include the expected path for clearer logging even if missing
             audio_files.append(str(hz_wav))
 
         all_files_valid = True
@@ -80,19 +76,11 @@ class AudioManager:
         logger.debug("Setting up audio sounds...")
 
         # Deprecated (To be replaced if needed, used QT before which fails on SteamDeck and similar.)
-        # Check for audio devices first
-        # if not self.check_audio_devices():
-        #     logger.warning("Audio setup aborted - no audio devices available")
-        #     self.open_playback = self.close_playback = self.loop_playback = None
-        #     self.audio_available = False
-        #     return
 
-        # Validate audio files
         if not self.validate_audio_files():
             logger.warning("Some audio files are missing or invalid")
 
         try:
-            # Open sound (ETW)
             logger.debug("Setting up open sound...")
             open_sound_path = self._resolve_sound_path("etw.wav")
             if open_sound_path.exists():
@@ -109,7 +97,6 @@ class AudioManager:
                 logger.warning(f"Could not find open sound: {str(open_sound_path)}")
                 self.open_playback = None
 
-            # Close sound (LALL)
             logger.debug("Setting up close sound...")
             close_sound_path = self._resolve_sound_path("lall.wav")
             if close_sound_path.exists():
@@ -122,9 +109,7 @@ class AudioManager:
                 logger.warning(f"Could not find close sound: {str(close_sound_path)}")
                 self.close_playback = None
 
-            # Loop sound (loop hum)
             logger.debug("Setting up loop sound...")
-            # Try WAV first, then MP3 for the loop hum
             loop_sound_path = None
             for ext in ("wav", "mp3"):
                 candidate = self._resolve_sound_path(f"loop.{ext}")
@@ -136,7 +121,6 @@ class AudioManager:
                 logger.debug(f"Loading loop sound: {str(loop_sound_path)}")
                 self.loop_playback = Playback(str(loop_sound_path))
 
-                # Only play if enabled in settings
                 if (
                     self.settings.value("play_50hz_hum", True, type=bool)
                     and not self.loop_playback.playing
@@ -147,7 +131,6 @@ class AudioManager:
                 logger.warning(f"Could not find loop sound: {str(loop_sound_path)}")
                 self.loop_playback = None
 
-            # Apply initial audio settings
             logger.debug("Applying initial audio settings...")
             self.apply_audio_settings()
             logger.debug("Audio setup completed successfully")
@@ -168,12 +151,10 @@ class AudioManager:
         logger.debug("Reloading sounds for UI mode change")
         self.stop_all_sounds()
 
-        # Clear current playbacks
         self.open_playback = None
         self.close_playback = None
         self.loop_playback = None
 
-        # Recreate sounds without auto-playing the open sound
         self.setup_sounds(play_open_sound=False)
 
     def apply_audio_settings(self):
@@ -188,7 +169,6 @@ class AudioManager:
 
         logger.debug("Applying audio settings...")
 
-        # Get slider values from settings
         master_volume = self.apply_volume(
             self.settings.value("master_volume", 80, type=int)
         )
@@ -201,7 +181,6 @@ class AudioManager:
             f"Volume levels - Master: {master_volume:.3f}, Effects: {effects_volume:.3f}, Hum: {hum_volume:.3f}"
         )
 
-        # Apply volumes to playbacks
         if self.open_playback:
             self.open_playback.set_volume(master_volume * effects_volume)
         if self.close_playback:
@@ -212,7 +191,6 @@ class AudioManager:
             self.loop_playback.set_volume(master_volume * hum_volume)
             logger.debug(f"Hum volume applied: {master_volume * hum_volume:.3f}")
 
-        # Handle loop sound playback state
         play_loop = self.settings.value("play_50hz_hum", True, type=bool)
         if play_loop:
             self.ensure_loop_playing()
@@ -237,7 +215,6 @@ class AudioManager:
         """
         # logger.debug(
         #     f"Preview volumes - Master: {master}, Effects: {effects}, Hum: {hum}"
-        # )
 
         if not self.audio_available:
             logger.debug("Audio not available, skipping preview volume application")
@@ -247,12 +224,10 @@ class AudioManager:
         self.preview_effects_volume = effects
         self.preview_hum_volume = hum
 
-        # Convert to linear
         master_linear = self.apply_volume(master)
         effects_linear = self.apply_volume(effects)
         hum_linear = self.apply_volume(hum)
 
-        # Apply to playbacks
         if self.open_playback:
             self.open_playback.set_volume(master_linear * effects_linear)
         if self.close_playback:
@@ -268,10 +243,8 @@ class AudioManager:
 
         logger.debug("Playing exit sound")
 
-        # Stop all sounds
         self.stop_all_sounds()
 
-        # Play close sound and BLOCK until it finishes
         self.play_close_sound_and_wait()
 
     def play_close_sound_and_wait(self):

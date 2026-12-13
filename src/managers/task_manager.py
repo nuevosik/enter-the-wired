@@ -9,7 +9,6 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, Optional, Set, List
 
-# QObject and pyqtSlot for robust threading
 from PyQt6.QtCore import QTimer, QMetaObject, Qt, QObject, pyqtSlot
 from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
@@ -49,7 +48,6 @@ class TaskManager(QObject):
         self.main_window = main_window
         self.settings = main_window.settings
 
-        # Task state
         self.speed_monitor_task = None
         self.speed_monitor_runner = None
         self.is_awaiting_speed_monitor_stop = False
@@ -70,7 +68,6 @@ class TaskManager(QObject):
         self.slssteam_download_task = None
         self.slssteam_download_runner = None
 
-        # Processing state
         self.is_processing = False
         self.is_download_paused = False
         self.is_cancelling = False
@@ -83,14 +80,11 @@ class TaskManager(QObject):
         self._steamless_success = None
         self._steamless_manual_run = False
 
-        # Job step states
         self._job_steps_completed: Set[str] = set()
 
-        # Progress tracking
         self._steamless_progress_log = []
         self._steamless_game_name = ""
 
-        # Status tracking
         self._last_steamless_success = None
         self._steamless_ran = False
         self._steamless_error = False
@@ -108,7 +102,6 @@ class TaskManager(QObject):
 
         self._delete_files_on_cancel: Optional[bool] = None
 
-        # Status colors
         self.STATUS_OK = "#00FF00"
         self.STATUS_IN_PROGRESS = "#FFA500"
         self.STATUS_ERROR = "#FF0000"
@@ -156,7 +149,6 @@ class TaskManager(QObject):
             self.job_finished()
 
     def _show_depot_selection_dialog(self):
-        # Deferred import to prevent circular dependency
         from ui.dialogs.depotselection import DepotSelectionDialog
 
         game_data = self.game_data
@@ -229,7 +221,6 @@ class TaskManager(QObject):
             )
 
     def _get_library_destination_path(self):
-        # Deferred import
         from ui.dialogs.steamlibrary import SteamLibraryDialog
 
         libraries = steam_helpers.get_steam_libraries()
@@ -252,7 +243,6 @@ class TaskManager(QObject):
             )
 
     def _handle_slssteam_mode(self):
-        # Deferred import
         from ui.dialogs.dlcselection import DlcSelectionDialog
 
         game_data = self.game_data
@@ -269,7 +259,6 @@ class TaskManager(QObject):
             self.job_finished()
             return
 
-        # Reset step tracker for this new download phase
         self._job_steps_completed.clear()
 
         self.current_dest_path = dest_path
@@ -395,7 +384,6 @@ class TaskManager(QObject):
         if self.download_task:
             size_on_disk = self.download_task.total_download_size_for_this_job
 
-        # Capture settings
         auto_apply_goldberg_val = self.settings.value(
             "auto_apply_goldberg", False, type=bool
         )
@@ -405,7 +393,6 @@ class TaskManager(QObject):
         except OSError as e:
             logger.error(f"Error checking config management status: {e}")
 
-        # Start the worker thread
         threading.Thread(
             target=self._run_finalize_io_worker,
             args=(size_on_disk, auto_apply_goldberg_val, config_management_enabled_val),
@@ -428,19 +415,15 @@ class TaskManager(QObject):
                 f"Critical error in post-processing thread: {e}", exc_info=True
             )
         finally:
-            # Thread-safe slot invocation
             QMetaObject.invokeMethod(
                 self, "_finalize_job_logic", Qt.ConnectionType.QueuedConnection
             )
 
     def _finalize_acf_and_manifests(self, size_on_disk: int):
-        # 1. ACF
         self._create_acf_file(size_on_disk)
 
-        # 2. Manifests
         self._move_manifests_to_depotcache()
 
-        # 3. Depot Info
         selected_depots = self.game_data.get("selected_depots_list", [])
         all_manifests = self.game_data.get("manifests", {})
         if selected_depots and all_manifests:
@@ -467,7 +450,6 @@ class TaskManager(QObject):
             )
 
     def _finalize_platform_specifics(self, config_enabled: bool):
-        # 4. Linux Permissions
         if sys.platform != "linux":
             return
 
@@ -476,7 +458,6 @@ class TaskManager(QObject):
             self._add_appids_to_slssteam_config()
 
     def _finalize_goldberg(self, auto_apply: bool):
-        # 5. Goldberg
         if not (auto_apply and not self.is_cancelling and self.current_dest_path):
             return
 
@@ -493,7 +474,6 @@ class TaskManager(QObject):
             logger.error(f"Error applying Goldberg: {e}")
 
     def _finalize_greenluma(self, config_enabled: bool):
-        # 6. GreenLuma Files (Win32)
         if not (self.slssteam_mode_was_active and sys.platform == "win32"):
             return
 
@@ -505,7 +485,6 @@ class TaskManager(QObject):
                 self._create_greenluma_applist_files(
                     steam_path, config_enabled=config_enabled
                 )
-                # Mirror into the GreenLuma install dir (GreenLuma 2026 reads AppList beside its DLL)
                 gl_dir = Path(get_base_path()) / "greenluma" / "AppList"
                 if gl_dir.is_dir() and self.game_data.get("appid"):
                     self._write_greenluma_applist_ini(
@@ -576,7 +555,6 @@ class TaskManager(QObject):
                 self._start_application_shortcuts_step()
                 return
 
-        # --- FINISH ---
         logger.info("All post-processing steps complete. Finishing job.")
         self.main_window.job_queue.jobs_completed_count += 1
         if not self.is_cancelling:
@@ -740,7 +718,6 @@ class TaskManager(QObject):
             logger.info(f"Chmod completed: {count} files processed")
 
             if show_dialog:
-                # Deferred import
                 from ui.dialogs.chmod_resume import ChmodResumeDialog
 
                 def show():
@@ -769,12 +746,10 @@ class TaskManager(QObject):
         """
         try:
             with open(file_path, "rb") as f:
-                # ELF magic bytes
                 magic = f.read(4)
                 if magic != b"\x7fELF":
                     return None
 
-                # Byte 4 = class (1 = 32-bit, 2 = 64-bit)
                 elf_class = f.read(1)
                 if elf_class == b"\x01":
                     return "32"
@@ -991,13 +966,11 @@ class TaskManager(QObject):
             if "steam_api" not in fname.lower():
                 continue
 
-            # Determine bitness from filename
             is_64bit = "64" in fname
             valve_path = os.path.join(target_dir, fname)
             if self._run_generate_interfaces_for_file(
                 target_dir, valve_path, is_64bit, goldberg_src
             ):
-                # Move generated interfaces file if it exists
                 interfaces_src = os.path.join(target_dir, "steam_interfaces.txt")
                 if os.path.exists(interfaces_src):
                     os.makedirs(steam_settings_dir, exist_ok=True)
@@ -1062,17 +1035,14 @@ class TaskManager(QObject):
 
     def _delete_goldberg_added_files(self, target_dir: str):
         """Delete files/folders that were added by Goldberg."""
-        # Remove steam_settings
         settings_path = os.path.join(target_dir, "steam_settings")
         if os.path.exists(settings_path):
             shutil.rmtree(settings_path)
 
-        # Remove steam_appid.txt
         appid_path = os.path.join(target_dir, "steam_appid.txt")
         if os.path.exists(appid_path):
             os.remove(appid_path)
 
-        # Remove any Goldberg DLLs/SOs that are not .valve
         for name in [
             "steam_api.dll",
             "steam_api64.dll",
@@ -1088,15 +1058,13 @@ class TaskManager(QObject):
         for fname in os.listdir(target_dir):
             if not fname.lower().endswith((".dll.valve", ".so.valve")):
                 continue
-            original = fname[:-6]  # remove .valve
+            original = fname[:-6]
             backup_path = os.path.join(target_dir, fname)
             original_path = os.path.join(target_dir, original)
 
-            # Delete current file if it exists (Goldberg copy)
             if os.path.exists(original_path):
                 os.remove(original_path)
 
-            # Restore backup
             os.rename(backup_path, original_path)
 
     @staticmethod
@@ -1198,7 +1166,6 @@ class TaskManager(QObject):
         self.steamless_task = None
 
     def _show_steamless_resume_dialog(self):
-        # Deferred import
         from ui.dialogs.steamless_resume import SteamlessResumeDialog
 
         exe_count = 0
@@ -1436,7 +1403,6 @@ class TaskManager(QObject):
     def _write_greenluma_applist_ini(app_list_dir, game_appid):
         """GreenLuma 2026 single-config mode maps a free donor app to the target app."""
         ini_path = os.path.join(app_list_dir, "AppList.ini")
-        # shortcut: two donor slots only, newest install wins when both are taken
         donors = ["480", "90"]
         try:
             lines = []

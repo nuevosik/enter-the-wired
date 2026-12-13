@@ -36,27 +36,23 @@ class ScaledFontLabel(QLabel):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.setMinimumSize(1, 1)
-        self.setWordWrap(True)  # Enable word wrap
-        self.setAlignment(Qt.AlignmentFlag.AlignCenter)  # Center text
+        self.setWordWrap(True)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        # Get text metrics to check if text fits
         font = self.font()
         text = self.text()
 
         if text:
-            # Start with height-based size
             new_size = max(8, min(72, int(self.height() * 0.4)))
             font.setPointSize(new_size)
 
-            # Check if text fits width-wise
             test_font = QFont(font)
             test_font.setPointSize(new_size)
             metrics = QFontMetrics(test_font)
             text_width = metrics.horizontalAdvance(text)
 
-            # Reduce font size if text is too wide (with some padding)
             while text_width > self.width() * 0.9 and new_size > 8:
                 new_size -= 1
                 test_font.setPointSize(new_size)

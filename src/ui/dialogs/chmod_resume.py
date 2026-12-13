@@ -36,39 +36,32 @@ class ChmodResumeDialog(QDialog):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(15)
 
-        # Get colors from settings
         settings = get_settings()
         accent_color = settings.value("accent_color", "#C06C84")
 
-        # Title
         title = ScaledFontLabel("Make Executable Complete")
         title.setStyleSheet(f"font-size: 16pt; color: {accent_color};")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
-        # Game name
         game_label = ScaledLabel(f"Game: {game_name}")
         game_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(game_label)
 
-        # Separator
         separator = QLabel()
         separator.setFixedHeight(1)
         separator.setStyleSheet(f"background-color: {accent_color};")
         layout.addWidget(separator)
 
-        # Stats layout
         stats_layout = QVBoxLayout()
         stats_layout.setSpacing(10)
 
-        # Files processed
         processed_label = ScaledLabel(f"Files processed: {file_count}")
         processed_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         stats_layout.addWidget(processed_label)
 
         layout.addLayout(stats_layout)
 
-        # Status message
         if success and file_count > 0:
             status_text = "Completed Successfully"
             status_color = "#00FF00"
@@ -89,7 +82,6 @@ class ChmodResumeDialog(QDialog):
 
         layout.addSpacing(10)
 
-        # OK button
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
         button_box.accepted.connect(self.accept)
         button_box.setCenterButtons(True)

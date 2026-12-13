@@ -201,7 +201,6 @@ class JobQueueManager(QObject):
 
         if reply == QMessageBox.StandardButton.Yes:
             logger.info("User agreed to restart Steam.")
-            # Run heavy lifting in background
             threading.Thread(target=self._perform_steam_restart, daemon=True).start()
 
     def _perform_steam_restart(self):
@@ -230,7 +229,6 @@ class JobQueueManager(QObject):
                     )
 
             else:
-                # Windows
                 steam_path = steam_helpers.find_steam_install()
                 if steam_path:
                     logger.info("Closing Steam...")

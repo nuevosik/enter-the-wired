@@ -24,8 +24,7 @@ from utils.task_runner import TaskRunner
 
 logger = logging.getLogger(__name__)
 
-# Constants
-_API_STATS_CACHE_DURATION = 60  # seconds
+_API_STATS_CACHE_DURATION = 60
 _BLACKLIST_PATTERNS = [
     r"soundtracks?",
     r"sound tracks?",
@@ -102,7 +101,6 @@ _LANGUAGE_VARIANT_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Global Cache State
 _api_stats_cache = {"data": None, "timestamp": 0.0}
 
 
@@ -143,24 +141,19 @@ class FetchManifestDialog(QDialog):
     def _init_ui(self):
         layout = QVBoxLayout(self)
 
-        # 1. API Status Bar
         self._create_api_status_bar(layout)
 
-        # 2. Search Input
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Search for a game...")
         self.search_input.returnPressed.connect(self.on_search)
         layout.addWidget(self.search_input)
 
-        # 3. Results List
         self.results_list = QListWidget()
-        # Aspect Ratio approx 2.15 (230x108)
         self.results_list.setIconSize(QSize(230, 108))
         self.results_list.setSpacing(5)
         self.results_list.itemDoubleClicked.connect(self.on_item_double_clicked)
         layout.addWidget(self.results_list)
 
-        # 4. Status Label
         self.status_label = QLabel("Search for a game to begin")
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.status_label)
@@ -172,16 +165,14 @@ class FetchManifestDialog(QDialog):
         container.setContentsMargins(0, 0, 0, 5)
         container.setSpacing(10)
 
-        # Connection Dot
         self.api_status_dot = QLabel()
         self.api_status_dot.setFixedSize(12, 12)
         self.api_status_dot.setStyleSheet(
             "border-radius: 6px; background-color: #95a5a6;"
-        )  # Gray
+        )
 
         self.api_status_text = QLabel("Checking...")
 
-        # Group Dot + Text
         conn_layout = QHBoxLayout()
         conn_layout.setSpacing(5)
         conn_layout.addWidget(self.api_status_dot)
@@ -190,7 +181,6 @@ class FetchManifestDialog(QDialog):
         container.addLayout(conn_layout)
         container.addStretch(1)
 
-        # User Info
         self.username_label = QLabel("User: --")
         container.addWidget(self.username_label)
 
@@ -199,9 +189,6 @@ class FetchManifestDialog(QDialog):
 
         parent_layout.addWidget(status_widget)
 
-    # --------------------------
-    # Status / Health Logic
-    # --------------------------
 
     def _request_api_status_update(self):
         worker = self.task_runner.run(self._fetch_api_status)
@@ -226,19 +213,17 @@ class FetchManifestDialog(QDialog):
         health = result.get("health", {})
         is_healthy = health.get("status") == "healthy"
 
-        # Update Connection Status
         if is_healthy:
             self.api_status_dot.setStyleSheet(
                 "border-radius: 6px; background-color: #2ecc71;"
-            )  # Green
+            )
             self.api_status_text.setText("Online")
         else:
             self.api_status_dot.setStyleSheet(
                 "border-radius: 6px; background-color: #e74c3c;"
-            )  # Red
+            )
             self.api_status_text.setText("Offline")
 
-        # Update User Stats
         stats = result.get("stats", {})
         if stats.get("error"):
             self.username_label.setText("User: Error")
@@ -257,9 +242,6 @@ class FetchManifestDialog(QDialog):
         )
         self.api_status_text.setText("Offline")
 
-    # --------------------------
-    # Search Logic
-    # --------------------------
 
     def on_search(self):
         query = self.search_input.text().strip()
@@ -267,13 +249,11 @@ class FetchManifestDialog(QDialog):
             self.status_label.setText("Enter at least 2 characters")
             return
 
-        # Reset UI
         self.results_list.clear()
         self._stop_active_image_fetchers()
         self._toggle_inputs(False)
         self.status_label.setText("Searching...")
 
-        # Run search + filtering in a worker thread.
         worker = self.task_runner.run(self._search_and_filter_results, query)
         worker.finished.connect(self.on_search_finished)
         worker.error.connect(self.on_task_error)
@@ -478,7 +458,6 @@ class FetchManifestDialog(QDialog):
         return cls._is_blacklisted(cls._extract_game_name(game))
 
     def _add_game_to_list(self, game: Dict):
-        # Support both legacy and newer API response keys.
         app_id = self._extract_app_id(game)
         if not app_id:
             logger.debug(f"Skipping search result without AppID: {game}")
@@ -492,23 +471,17 @@ class FetchManifestDialog(QDialog):
 
         self._fetch_item_image(item, app_id)
 
-    # --------------------------
-    # Image Fetching
-    # --------------------------
 
     def _fetch_item_image(self, item, app_id):
-        # app_id is passed as string here
         url = ImageFetcher.get_header_image_url(app_id)
         fetcher = ImageFetcher(url)
 
         self._active_image_fetchers[app_id] = fetcher
 
-        # Connect signals
         fetcher.finished.connect(lambda data: self._on_image_ready(data, item, app_id))
         fetcher.start()
 
     def _on_image_ready(self, image_data, item, app_id):
-        # Cleanup fetcher reference
         self._active_image_fetchers.pop(app_id, None)
 
         if image_data:
@@ -517,14 +490,10 @@ class FetchManifestDialog(QDialog):
             if not pixmap.isNull():
                 item.setIcon(QIcon(pixmap))
 
-        # Find fetcher and delete it safely
         sender = self.sender()
         if sender:
             sender.deleteLater()
 
-    # --------------------------
-    # Download Logic
-    # --------------------------
 
     def on_item_double_clicked(self, item):
         app_id = item.data(Qt.ItemDataRole.UserRole)
@@ -554,9 +523,6 @@ class FetchManifestDialog(QDialog):
 
         self.accept()
 
-    # --------------------------
-    # Helpers & Cleanup
-    # --------------------------
 
     def _toggle_inputs(self, enabled: bool):
         self.search_input.setEnabled(enabled)

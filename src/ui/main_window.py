@@ -66,12 +66,10 @@ class ResizeHandle(QWidget):
         window = self.main_window.windowHandle()
         edge = self._get_qt_edge()
 
-        # Try system resize first (Wayland/Windows native)
         if window and window.isExposed() and window.startSystemResize(edge):
             event.accept()
             return
 
-        # Fallback for X11/other
         self.resizing = True
         self.resize_start_pos = event.globalPosition().toPoint()
         self.resize_start_geom = self.main_window.geometry()
@@ -207,7 +205,6 @@ class MainWindow(QMainWindow):
 
         if key_text:
             self.key_sequence.append(key_text)
-            # Reset sequence after 3 seconds of inactivity
             self.sequence_timeout.start(3000)
 
             if list(self.key_sequence) == self.target_sequence:
@@ -242,7 +239,6 @@ class MainWindow(QMainWindow):
             import ctypes
 
             app_id = "god.is.in.the.wired.accela"
-            # noinspection PyUnresolvedReferences
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
         except (ImportError, AttributeError) as e:
             logger.warning(f"Could not set AppUserModelID: {e}")
@@ -331,9 +327,8 @@ class MainWindow(QMainWindow):
             return
 
         w, h = self.width(), self.height()
-        hw = 6  # Handle width
+        hw = 6
 
-        # Define geometry calculations for each handle type
         geometries = {
             "top_left": (0, 0, hw, hw),
             "top_right": (w - hw, 0, hw, hw),

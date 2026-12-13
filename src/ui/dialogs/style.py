@@ -34,7 +34,6 @@ class StyleDialog(QDialog):
 
         self.current_font = QFont()
 
-        # UI Elements (initialized in setup methods)
         self.accent_color_button: Optional[QPushButton] = None
         self.bg_color_button: Optional[QPushButton] = None
         self.font_button: Optional[QPushButton] = None
@@ -62,18 +61,14 @@ class StyleDialog(QDialog):
         accent_layout, self.accent_color_button, accent_reset = create_color_setting(
             "Accent Color:", "accent_color", "#C06C84", self
         )
-        # noinspection PyUnresolvedReferences
         self.accent_color_button.clicked.connect(self.choose_accent_color)
-        # noinspection PyUnresolvedReferences
         accent_reset.clicked.connect(self.reset_accent_color)
         color_group.addLayout(accent_layout)
 
         bg_layout, self.bg_color_button, bg_reset = create_color_setting(
             "Background Color:", "background_color", "#000000", self
         )
-        # noinspection PyUnresolvedReferences
         self.bg_color_button.clicked.connect(self.choose_bg_color)
-        # noinspection PyUnresolvedReferences
         bg_reset.clicked.connect(self.reset_bg_color)
         color_group.addLayout(bg_layout)
 
@@ -92,11 +87,9 @@ class StyleDialog(QDialog):
         self.font_button = QPushButton("Choose Font")
         self._load_current_font()
         self.update_font_button_text()
-        # noinspection PyUnresolvedReferences
         self.font_button.clicked.connect(self.choose_font)
 
         font_reset = QPushButton("Reset")
-        # noinspection PyUnresolvedReferences
         font_reset.clicked.connect(self.reset_font)
 
         font_layout.addWidget(font_chooser_label)
@@ -126,37 +119,31 @@ class StyleDialog(QDialog):
 
     def _setup_checkboxes(self) -> None:
         """Setup configuration checkboxes."""
-        # Ignore warnings
         ignore_warn = self.settings.value("ignore_color_warnings", False, type=bool)
         self.ignore_color_warnings_checkbox = QCheckBox("Ignore color warnings")
         self.ignore_color_warnings_checkbox.setChecked(ignore_warn)
         self.ignore_color_warnings_checkbox.setToolTip(
             "Lets you ignore the color warnings and set any color."
         )
-        # Insert after color group (index 1 in layout)
         self.main_layout.insertWidget(1, self.ignore_color_warnings_checkbox)
 
-        # Titlebar position
         self.titlebar_position_checkbox = QCheckBox("Move Titlebar to Top")
         is_top = self.settings.value("titlebar_position", "bottom", type=str) == "top"
         self.titlebar_position_checkbox.setChecked(is_top)
         self.titlebar_position_checkbox.setToolTip(
             "Move the titlebar from the bottom to the top of the window."
         )
-        # noinspection PyUnresolvedReferences
         self.titlebar_position_checkbox.stateChanged.connect(
             self.on_titlebar_position_changed
         )
         self.main_layout.addWidget(self.titlebar_position_checkbox)
 
-        # GIF display
         self.gif_display_checkbox = QCheckBox("Show GIF Display")
         gif_enabled = self.settings.value("gif_display_enabled", True, type=bool)
         self.gif_display_checkbox.setChecked(gif_enabled)
         self.gif_display_checkbox.setToolTip(
             "Show or hide the animated GIF display in the main window."
         )
-        # noinspection PyUnresolvedReferences
         self.gif_display_checkbox.stateChanged.connect(self.on_gif_display_changed)
         self.main_layout.addWidget(self.gif_display_checkbox)
 
@@ -303,7 +290,6 @@ class StyleDialog(QDialog):
             super().accept()
             return
 
-        # Extract colors from stylesheets
         accent_style = self.accent_color_button.styleSheet()
         accent_color = accent_style.split("background-color: ")[1].split(";")[0]
 
@@ -332,7 +318,6 @@ class StyleDialog(QDialog):
         self.settings.setValue("accent_color", accent_color)
         self.settings.setValue("background_color", bg_color)
 
-        # Font settings are saved immediately in choose_font, but re-save here
         self.settings.setValue("font", self.current_font.family())
         self.settings.setValue("font-size", self.current_font.pointSize())
 
@@ -345,7 +330,6 @@ class StyleDialog(QDialog):
             font_style = "Italic"
         self.settings.setValue("font-style", font_style)
 
-        # Other settings
         if self.titlebar_position_checkbox:
             is_top = self.titlebar_position_checkbox.isChecked()
             pos = "top" if is_top else "bottom"

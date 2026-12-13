@@ -24,7 +24,6 @@ CACHE_EXPIRATION_SECONDS = 86400
 
 
 def get_depot_info_from_api(app_id, access_token=None):
-    # 1. Try to get complete info from DB first
     db = DatabaseManager()
     db_data = db.get_app_info(app_id)
 
@@ -97,15 +96,12 @@ def _fetch_with_steam_client(app_id, access_token=None):
             )
             return {}
 
-        # Build request list with token if provided (similar to mani.py)
         if access_token:
-            # Convert token to int if it's a numeric string
             try:
                 token_int = int(access_token)
                 request_list = [{"appid": int_app_id, "access_token": token_int}]
                 logger.debug(f"Using access token for AppID {app_id}")
             except (ValueError, TypeError):
-                # If token is not numeric, use as string
                 request_list = [{"appid": int_app_id, "access_token": access_token}]
                 logger.debug(f"Using non-numeric access token for AppID {app_id}")
         else:
@@ -169,12 +165,10 @@ def _fetch_with_steam_client(app_id, access_token=None):
                 manifests = depot_data.get("manifests", {})
                 manifest_public = manifests.get("public", {})
 
-                # Handle both dict and simple formats for manifest data
                 if isinstance(manifest_public, dict):
                     manifest_id = manifest_public.get("gid")
                     size_str = manifest_public.get("size")
                 else:
-                    # Simple format where the value IS the manifest ID
                     manifest_id = manifest_public
                     size_str = None
 
@@ -286,7 +280,6 @@ def batched_get_product_info(
         f"Starting batched fetch for {len(appid_list)} appids (batch_size={batch_size})"
     )
 
-    # Split appids into batches
     batches = []
     for i in range(0, len(appid_list), batch_size):
         batch = appid_list[i : i + batch_size]
@@ -297,7 +290,6 @@ def batched_get_product_info(
     all_results = {}
     failed_appids = []
 
-    # Process each batch
     for batch_idx, batch_appids in enumerate(batches):
         if is_cancelled and is_cancelled():
             logger.info("Batched fetch cancelled before batch execution")
@@ -317,7 +309,6 @@ def batched_get_product_info(
                 failed_appids.extend(batch_appids)
                 continue
 
-            # Convert appids to integers
             int_appids = []
             for appid in batch_appids:
                 try:
@@ -329,7 +320,6 @@ def batched_get_product_info(
             if not int_appids:
                 continue
 
-            # Build request list with access tokens if available
             request_list = []
             for appid in int_appids:
                 appid_str = str(appid)
@@ -344,10 +334,8 @@ def batched_get_product_info(
                 else:
                     request_list.append(appid)
 
-            # Single API call for all appids in this batch
             result = client.get_product_info(apps=request_list, timeout=request_timeout)
 
-            # Process results
             if result and isinstance(result, dict):
                 cleaned_result = json.loads(json.dumps(result, default=str))
                 apps_data = cleaned_result.get("apps", {})
@@ -358,7 +346,6 @@ def batched_get_product_info(
                     build_id = None
                     app_name = None
 
-                    # Parse the app data
                     depot_info = {}
                     if app_data:
                         app_data.get("config", {}).get("installdir")
@@ -423,7 +410,6 @@ def batched_get_product_info(
                 except Exception as e:
                     logger.error(f"Error during logout: {e}")
 
-        # Rate limiting: delay before next batch
         if is_cancelled and is_cancelled():
             logger.info("Batched fetch cancelled after batch execution")
             break
@@ -445,7 +431,6 @@ def batched_get_product_info(
 def get_manifest_id(appid, depot_id=None, use_cache=True):
     try:
         if not use_cache:
-            # Force a refresh by clearing any existing cache for this app
             db = DatabaseManager()
             db.clear_app_info(appid)
 
@@ -467,7 +452,6 @@ def get_manifest_id(appid, depot_id=None, use_cache=True):
                 "error": "No depots found for this app",
             }
 
-        # Use specified depot or first depot
         if depot_id:
             if str(depot_id) not in depots:
                 return {
@@ -484,7 +468,6 @@ def get_manifest_id(appid, depot_id=None, use_cache=True):
         manifest_id = depot_info.get("manifest_id")
 
         if not manifest_id:
-            # If manifest_id is missing from cached data, try force refresh
             if use_cache:
                 logger.debug(
                     f"Manifest ID not found in cached data for {appid}, trying force refresh"

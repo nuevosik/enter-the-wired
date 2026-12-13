@@ -15,7 +15,6 @@ from utils.helpers import (
 
 logger = logging.getLogger(__name__)
 
-# Handle optional psutil import
 try:
     import psutil
 except ImportError:
@@ -37,7 +36,6 @@ class GenerateAchievementsTask(QObject):
         self.process = None
         self.process_pid = None
 
-        # Path to SLScheevo executable
         self.slscheevo_path = get_slscheevo_path()
 
     def run(self, app_ids=None):
@@ -46,7 +44,6 @@ class GenerateAchievementsTask(QObject):
         self.progress.emit("Checking SLScheevo script...")
 
         try:
-            # Check if SLScheevo executable exists
             if not self.slscheevo_path.exists():
                 error_msg = (
                     f"SLScheevo executable not found at {self.slscheevo_path}. "
@@ -69,8 +66,6 @@ class GenerateAchievementsTask(QObject):
 
             logger.info(f"SLScheevo save directory: {save_dir}")
 
-            # Prepare command
-            # If using Python script, add python executable before the script path
             if str(self.slscheevo_path).endswith(".py"):
                 python_cmd = self._resolve_python_command()
                 if not python_cmd:
@@ -92,8 +87,6 @@ class GenerateAchievementsTask(QObject):
             else:
                 command = [str(self.slscheevo_path)]
 
-            # Add save directory
-            # --silent makes SLScheevo automatically use the last saved account
             command.extend(
                 [
                     "--noclear",
@@ -105,7 +98,6 @@ class GenerateAchievementsTask(QObject):
                 ]
             )
 
-            # Add app IDs if provided
             if app_ids:
                 if isinstance(app_ids, list):
                     app_ids_str = ",".join(str(app_id) for app_id in app_ids)
@@ -122,7 +114,6 @@ class GenerateAchievementsTask(QObject):
                 self.progress.emit(f"Target app IDs: {app_ids}")
             self.progress.emit("Using last saved account")
 
-            # Start process with unbuffered output
             self.process = subprocess.Popen(
                 command,
                 stdout=subprocess.PIPE,
@@ -130,7 +121,7 @@ class GenerateAchievementsTask(QObject):
                 text=True,
                 encoding="utf-8",
                 cwd=self.slscheevo_path.parent,
-                bufsize=1,  # Line buffered
+                bufsize=1,
                 creationflags=(
                     subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
                 ),
@@ -138,7 +129,6 @@ class GenerateAchievementsTask(QObject):
 
             self.process_pid = self.process.pid
 
-            # Read output line by line (simpler approach without QThread)
             while True:
                 if not self._is_running:
                     self.process.terminate()
@@ -149,7 +139,6 @@ class GenerateAchievementsTask(QObject):
 
                 line = self.process.stdout.readline()
                 if not line:
-                    # Check if process has ended
                     return_code = self.process.poll()
                     if return_code is not None:
                         break
@@ -158,20 +147,14 @@ class GenerateAchievementsTask(QObject):
                 line = line.rstrip()
                 self._handle_output(line)
 
-                # Check for timeout (simple check)
                 if line.startswith("Progress:"):
-                    # Could implement more sophisticated timeout handling here
                     pass
 
-            # Wait for process to complete
             return_code = self.process.wait()
 
             self.process = None
             self.process_pid = None
 
-            # Emit completion signal and return result
-            # Exit code 0 = success with achievements generated
-            # Exit code 10 = success but no achievements needed (all already exist)
             if return_code == 0:
                 self.progress.emit("Achievement generation completed successfully")
                 result = {
@@ -266,11 +249,8 @@ class GenerateAchievementsTask(QObject):
         if not self._is_running:
             return
 
-        # Emit the line for UI display
         self.progress.emit(line)
 
-        # Try to extract percentage from progress lines
-        # SLScheevo outputs progress in format like: "[→] Progress: 5/20"
         progress_match = re.search(r"\[→]\s*Progress:\s*(\d+)/(\d+)", line)
         if progress_match:
             current = int(progress_match.group(1))
@@ -298,17 +278,14 @@ class GenerateAchievementsTask(QObject):
                         proc.terminate()
                     except psutil.NoSuchProcess:
                         pass
-                # Wait for graceful termination
                 gone, alive = psutil.wait_procs(processes, timeout=3)
                 for p in alive:
-                    p.kill()  # Force kill stubborn processes
+                    p.kill()
             except psutil.NoSuchProcess:
-                # Parent process already terminated
                 pass
             except Exception as e:
                 logger.error(f"Error stopping process with psutil: {e}")
         else:
-            # Fallback if psutil is not available
             if self.process:
                 try:
                     self.process.terminate()
@@ -318,8 +295,7 @@ class GenerateAchievementsTask(QObject):
                         self.process.kill()
                         self.process.wait(timeout=3)
                     except (ProcessLookupError, OSError):
-                        pass  # Process already gone
+                        pass
 
-        # Final cleanup
         self.process = None
         self.process_pid = None

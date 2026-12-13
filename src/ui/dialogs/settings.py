@@ -68,7 +68,6 @@ class MorrenusStatsWidget(QWidget):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 5, 0, 5)
 
-        # Row 1: Username
         row1 = QHBoxLayout()
         row1.setSpacing(10)
         self.username_label = QLabel("User: --")
@@ -76,7 +75,6 @@ class MorrenusStatsWidget(QWidget):
         row1.addWidget(self.username_label)
         main_layout.addLayout(row1)
 
-        # Progress Bar
         self.daily_usage_bar = QProgressBar()
         self.daily_usage_bar.setRange(0, 100)
         self.daily_usage_bar.setValue(0)
@@ -101,7 +99,6 @@ class MorrenusStatsWidget(QWidget):
         )
         main_layout.addWidget(self.daily_usage_bar)
 
-        # Row 2: Stats
         row2 = QHBoxLayout()
         row2.setSpacing(10)
 
@@ -119,7 +116,6 @@ class MorrenusStatsWidget(QWidget):
 
         main_layout.addLayout(row2)
 
-        # Refresh button
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
@@ -237,7 +233,6 @@ class SettingsDialog(QDialog):
         self.morrenus_stats_widget = None
         self.morrenus_tab_initialized = False
 
-        # Save original API keys for restore on cancel
         self._original_morrenus_key = self.settings.value(
             "morrenus_api_key", "", type=str
         )
@@ -273,7 +268,6 @@ class SettingsDialog(QDialog):
 
         # Sync audio preview values
         if self.main_window and hasattr(self.main_window, "audio_manager"):
-            # noinspection PyUnresolvedReferences
             self.main_window.audio_manager.sync_preview_values_from_settings()
 
         self._create_dialog_buttons()
@@ -383,7 +377,6 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(15, 15, 15, 15)
 
-        # Download Settings Group
         dl_group = QGroupBox("Download Settings")
         dl_layout = QVBoxLayout()
 
@@ -411,7 +404,6 @@ class SettingsDialog(QDialog):
         )
         dl_layout.addWidget(self.auto_skip_single_choice_checkbox)
 
-        # Max Downloads
         max_dl_layout = QHBoxLayout()
         max_dl_label = QLabel("Maximum concurrent downloads")
         max_dl_label.setToolTip("Set maximum concurrent downloads (0-255)")
@@ -428,7 +420,6 @@ class SettingsDialog(QDialog):
         dl_group.setLayout(dl_layout)
         layout.addWidget(dl_group)
 
-        # Post-Processing Group
         pp_group = QGroupBox("Post-Processing")
         pp_layout = QVBoxLayout()
 
@@ -506,7 +497,6 @@ class SettingsDialog(QDialog):
             return
 
     def goldberg_warning_box(self, checkbox, warning) -> bool:
-        # First
         msg_box = QMessageBox(self)
         msg_box.setWindowTitle("Warning")
         msg_box.setText(warning)
@@ -521,7 +511,6 @@ class SettingsDialog(QDialog):
             checkbox.checkbox.setCheckState(Qt.CheckState.Unchecked)
             return True
 
-        # Second
         confirm_box = QMessageBox(self)
         confirm_box.setWindowTitle("Warning")
         confirm_box.setText(warning + " \n\nAre you sure?")
@@ -544,7 +533,6 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(15, 15, 15, 15)
 
-        # API Keys Group
         key_group = QGroupBox("API Keys")
         key_layout = QVBoxLayout()
         key_layout.setSpacing(10)
@@ -571,7 +559,6 @@ class SettingsDialog(QDialog):
         key_group.setLayout(key_layout)
         layout.addWidget(key_group)
 
-        # Stats Group
         stats_group = QGroupBox("Hubcap Stats")
         stats_layout = QVBoxLayout()
         stats_layout.setContentsMargins(5, 10, 5, 10)
@@ -584,7 +571,6 @@ class SettingsDialog(QDialog):
 
         layout.addStretch()
 
-        # Connect tab change for lazy loading stats
         self.morrenus_tab_initialized = False
         self.tab_widget.currentChanged.connect(self._on_tab_changed)
 
@@ -605,7 +591,6 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(15, 15, 15, 15)
 
-        # Integration Group
         int_group = QGroupBox("Steam Integration")
         int_layout = QVBoxLayout()
 
@@ -644,7 +629,6 @@ class SettingsDialog(QDialog):
         int_group.setLayout(int_layout)
         layout.addWidget(int_group)
 
-        # Settings Group
         settings_group = QGroupBox("Steam Settings ")
         settings_layout = QVBoxLayout()
 
@@ -670,7 +654,6 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(15, 15, 15, 15)
 
-        # Tools Group
         tools_group = QGroupBox("Tools")
         tools_layout = QVBoxLayout()
 
@@ -697,7 +680,6 @@ class SettingsDialog(QDialog):
         tools_group.setLayout(tools_layout)
         layout.addWidget(tools_group)
 
-        # Windows Registry Group
         if sys.platform == "win32":
             reg_group = QGroupBox("Windows Registry")
             reg_layout = QVBoxLayout()
@@ -751,11 +733,9 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(15, 15, 15, 15)
 
-        # Color Group
         color_group = QGroupBox("Color Settings")
         color_layout = QVBoxLayout()
 
-        # Accent
         acc_layout = QHBoxLayout()
         self.accent_color_button = QPushButton()
         self.accent_color_button.setStyleSheet(
@@ -770,7 +750,6 @@ class SettingsDialog(QDialog):
         self.accent_reset_button.clicked.connect(self.reset_accent_color)
         color_layout.addLayout(acc_layout)
 
-        # Background
         bg_layout = QHBoxLayout()
         self.bg_color_button = QPushButton()
         self.bg_color_button.setStyleSheet(
@@ -788,7 +767,6 @@ class SettingsDialog(QDialog):
         color_group.setLayout(color_layout)
         layout.addWidget(color_group)
 
-        # Font Group
         font_group = QGroupBox("Font Settings")
         font_layout = QVBoxLayout()
         font_children, self.font_button, self.font_reset_button = create_font_setting(
@@ -800,7 +778,6 @@ class SettingsDialog(QDialog):
         font_group.setLayout(font_layout)
         layout.addWidget(font_group)
 
-        # Display Group
         disp_group = QGroupBox("Display Settings")
         disp_layout = QVBoxLayout()
 
@@ -838,7 +815,6 @@ class SettingsDialog(QDialog):
         disp_group.setLayout(disp_layout)
         layout.addWidget(disp_group)
 
-        # Custom GIFs
         gif_layout = QHBoxLayout()
         custom_gifs_btn = QPushButton("Custom Gifs")
         custom_gifs_btn.clicked.connect(self.open_custom_gifs_dialog)
@@ -865,7 +841,6 @@ class SettingsDialog(QDialog):
         h_layout.addWidget(lbl)
         layout.addLayout(h_layout)
 
-    # Color Handlers
     def choose_accent_color(self) -> None:
         color = QColorDialog.getColor()
         if not color.isValid():
@@ -916,7 +891,6 @@ class SettingsDialog(QDialog):
             "This color is too dark and will make the interface unusable.",
         )
 
-    # Font Handlers
     def choose_font(self) -> None:
         font, ok = QFontDialog.getFont(self.current_font, self)
         if ok:
@@ -942,19 +916,16 @@ class SettingsDialog(QDialog):
             self.font_button.setText(text)
             self.font_button.setFont(self.current_font)
 
-    # Display Handlers
     def on_titlebar_position_changed(self, state: int) -> None:
         pos = "top" if state == 2 else "bottom"
         self.settings.setValue("titlebar_position", pos)
         if self.main_window and hasattr(self.main_window, "reposition_titlebar"):
-            # noinspection PyUnresolvedReferences
             self.main_window.reposition_titlebar(pos)
 
     def on_gif_display_changed(self, state: int) -> None:
         enabled = state == 2
         self.settings.setValue("gif_display_enabled", enabled)
         if self.main_window and hasattr(self.main_window, "update_gif_display"):
-            # noinspection PyUnresolvedReferences
             self.main_window.update_gif_display(enabled)
 
     def accept(self) -> None:
@@ -962,7 +933,7 @@ class SettingsDialog(QDialog):
         self._save_general_settings()
         self._save_download_settings()
         if not self._save_style_settings():
-            return  # Style validation failed
+            return
         logger.info("All settings saved.")
         super().accept()
 
@@ -1018,7 +989,6 @@ class SettingsDialog(QDialog):
         self.settings.setValue("effects_volume", self.effects_volume_slider.value())
         self.settings.setValue("hum_volume", self.hum_volume_slider.value())
         if self.main_window and hasattr(self.main_window, "audio_manager"):
-            # noinspection PyUnresolvedReferences
             self.main_window.audio_manager.apply_audio_settings()
 
     def _save_style_settings(self) -> bool:
@@ -1061,7 +1031,6 @@ class SettingsDialog(QDialog):
         self.settings.setValue("font-style", style)
 
         if self.main_window and hasattr(self.main_window, "ui_state"):
-            # noinspection PyUnresolvedReferences
             self.main_window.ui_state.apply_style_settings()
 
         return True
@@ -1075,18 +1044,15 @@ class SettingsDialog(QDialog):
         # Revert live-previewed settings that were saved immediately
         self.settings.setValue("titlebar_position", self._original_titlebar_position)
         if self.main_window and hasattr(self.main_window, "reposition_titlebar"):
-            # noinspection PyUnresolvedReferences
             self.main_window.reposition_titlebar(self._original_titlebar_position)
 
         self.settings.setValue(
             "gif_display_enabled", self._original_gif_display_enabled
         )
         if self.main_window and hasattr(self.main_window, "update_gif_display"):
-            # noinspection PyUnresolvedReferences
             self.main_window.update_gif_display(self._original_gif_display_enabled)
 
         if self.main_window and hasattr(self.main_window, "audio_manager"):
-            # noinspection PyUnresolvedReferences
             self.main_window.audio_manager.apply_audio_settings()
         super().reject()
 
@@ -1301,7 +1267,6 @@ class SettingsDialog(QDialog):
                 except FileNotFoundError:
                     continue
 
-        # Fallback dialog
         msg_box = QMessageBox()
         msg_box.setWindowTitle("Terminal Not Found")
         msg_box.setText(
@@ -1318,7 +1283,6 @@ class SettingsDialog(QDialog):
             self, "Select Executable", os.path.expanduser("~"), "*.exe"
         )
         if path and self.main_window:
-            # noinspection PyUnresolvedReferences
             self.main_window.task_manager.run_steamless_manually(path)
 
     def open_custom_gifs_dialog(self) -> None:
@@ -1338,9 +1302,7 @@ class SettingsDialog(QDialog):
             == QMessageBox.StandardButton.Yes
         ):
             if self.main_window:
-                # noinspection PyUnresolvedReferences
                 self.main_window.gif_manager.regenerate_anyway = True
-                # noinspection PyUnresolvedReferences
                 self.main_window.ui_state.update_gifs()
 
     @staticmethod
@@ -1356,7 +1318,6 @@ class SettingsDialog(QDialog):
         if sys.platform != "win32":
             return
 
-        # Locate registry file
         base = (
             os.path.join(getattr(sys, "_MEIPASS"), "deps")
             if getattr(sys, "frozen", False)
@@ -1369,13 +1330,11 @@ class SettingsDialog(QDialog):
             return
 
         try:
-            # Process template
             with open(reg_path, "r", encoding="utf-8-sig") as f:
                 content = f.read().replace(
                     "[INSTALL_PATH]", sys.executable.replace("\\", "\\\\")
                 )
 
-            # Write temp file
             import tempfile
 
             with tempfile.NamedTemporaryFile(
@@ -1384,7 +1343,6 @@ class SettingsDialog(QDialog):
                 tmp.write(content)
                 tmp_name = tmp.name
 
-            # Import
             subprocess.run(["regedit", "/s", str(tmp_name)], check=True, shell=True)
             os.unlink(tmp_name)
             QMessageBox.information(None, "Success", success_msg)

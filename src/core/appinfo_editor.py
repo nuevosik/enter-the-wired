@@ -25,7 +25,6 @@ def get_appinfo_path() -> Optional[Path]:
     Returns:
         Path to appinfo.vdf or None if Steam is not installed
     """
-    # Use the existing helper from steam_helpers.py
     try:
         from core.steam_helpers import find_steam_install
 
@@ -38,7 +37,6 @@ def get_appinfo_path() -> Optional[Path]:
     except Exception as e:
         logger.warning(f"Failed to use find_steam_install: {e}")
 
-    # Fallback to common installation paths
     steam_paths = [
         Path(os.environ.get("ProgramFiles", "C:/Program Files"))
         / "Steam"
@@ -77,7 +75,6 @@ class AppInfoEditor:
         """Reads appinfo.vdf binary file"""
         try:
             with open(self.filepath, "rb") as f:
-                # Read header
                 self.magic = struct.unpack("<I", f.read(4))[0]
                 self.universe = struct.unpack("<I", f.read(4))[0]
 
@@ -87,7 +84,6 @@ class AppInfoEditor:
 
                 self.string_table_offset = struct.unpack("<Q", f.read(8))[0]
 
-                # Read app entries
                 while True:
                     start_pos = f.tell()
                     app_id_bytes = f.read(4)
@@ -97,7 +93,7 @@ class AppInfoEditor:
 
                     app_id = struct.unpack("<I", app_id_bytes)[0]
 
-                    if app_id == 0:  # End of app list
+                    if app_id == 0:
                         break
 
                     app_data = {
@@ -112,9 +108,7 @@ class AppInfoEditor:
                         "binary_sha1": f.read(20),
                     }
 
-                    # Read fields
 
-                    # Calculate VDF data size
                     vdf_size = app_data["size"] - 60
                     if vdf_size > 0:
                         vdf_data = f.read(vdf_size)
@@ -126,7 +120,6 @@ class AppInfoEditor:
 
                     self.apps.append(app_data)
 
-                # Read string table
                 f.seek(self.string_table_offset)
                 self.string_table_data = f.read()
 
@@ -161,15 +154,11 @@ class AppInfoEditor:
         app = self.get_app(app_id)
 
         if app:
-            # Update existing app
             old_token = app["pics_token"]
             app["pics_token"] = token
             self.modified_apps.add(app_id)
             logger.info(f"Updated token for App {app_id}: {old_token} -> {token}")
         else:
-            # Create new app entry
-            # SHA1 hash placeholder (20 bytes of zeros)
-            # Steam will populate this when it updates the app info
             sha1_hash = b"\x00" * 20
 
             app_data = {
@@ -185,7 +174,6 @@ class AppInfoEditor:
                 "vdf_data": b"",
             }
 
-            # Insert sorted by app_id
             insert_pos = 0
             for i, app in enumerate(self.apps):
                 if app["app_id"] > app_id:
@@ -213,23 +201,18 @@ class AppInfoEditor:
             output_path = self.filepath
 
         try:
-            # Calculate new string table offset
-            new_offset = 16  # Header size
+            new_offset = 16
 
-            # Add size of all app entries
             for app in self.apps:
                 new_offset += 4 + 4 + 4 + 4 + 8 + 20 + 4 + 20 + len(app["vdf_data"])
 
-            # Add footer (4 bytes for 0x00000000)
             new_offset += 4
 
             with open(output_path, "wb") as f:
-                # Write header
                 f.write(struct.pack("<I", self.magic))
                 f.write(struct.pack("<I", self.universe))
                 f.write(struct.pack("<Q", new_offset))
 
-                # Write apps
                 for app in self.apps:
                     f.write(struct.pack("<I", app["app_id"]))
                     f.write(struct.pack("<I", app["size"]))
@@ -241,10 +224,8 @@ class AppInfoEditor:
                     f.write(app["binary_sha1"])
                     f.write(app["vdf_data"])
 
-                # Write footer
                 f.write(struct.pack("<I", 0))
 
-                # Write string table
                 if self.string_table_data:
                     f.write(self.string_table_data)
 
@@ -273,7 +254,6 @@ def add_token_to_appinfo(appinfo_path: Path, app_id: str, token: str) -> bool:
             logger.warning(f"appinfo.vdf not found at {appinfo_path}")
             return False
 
-        # Create backup
         backup_path = appinfo_path.with_suffix(".vdf.bak")
         try:
             import shutil
@@ -283,7 +263,6 @@ def add_token_to_appinfo(appinfo_path: Path, app_id: str, token: str) -> bool:
         except Exception as e:
             logger.warning(f"Failed to create backup: {e}")
 
-        # Read, modify, write
         editor = AppInfoEditor(appinfo_path)
         if not editor.read_appinfo():
             return False

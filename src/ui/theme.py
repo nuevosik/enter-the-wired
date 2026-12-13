@@ -62,11 +62,9 @@ def apply_palette(app: QApplication, accent: str, background: str) -> None:
     disabled_bg = background_color.darker(200)
     disabled_text = QColor(100, 100, 100)
 
-    # Apply normal colors
     for role, color in normal_palette_colors(background_color, accent_color).items():
         dark_palette.setColor(role, color)
 
-    # Apply disabled colors
     for role, color in disabled_palette_colors(
         disabled_bg, disabled_text, background_color
     ).items():
@@ -253,7 +251,6 @@ def _resolve_font_path(font_resource: Union[str, Path]) -> Path:
 
         return Paths.resource(str(font_resource))
     except TypeError:
-        # Fallback for unexpected types
         return Paths.resource(str(font_resource))
 
 
@@ -280,11 +277,9 @@ def _load_and_set_font(
     font_name = families[0]
 
     if current_font:
-        # Update existing font object with new family
         current_font.setFamily(font_name)
         new_font = current_font
     else:
-        # Create new default font
         new_font = QFont(font_name, 10)
 
     app.setFont(new_font)
@@ -305,12 +300,10 @@ def apply_font(
     """
     default_font_file = "TrixieCyrG-Plain Regular.otf"
 
-    # Case 1: Specific font file provided
     if font_file:
         path = _resolve_font_path(font_file)
         return _load_and_set_font(app, path, font)
 
-    # Case 2: System font provided
     if font and font.family():
         font_family = font.family()
         if font_family in QFontDatabase.families():
@@ -318,10 +311,8 @@ def apply_font(
             app.setFont(font)
             return True, font_family
 
-        # System font not found, log and fall through to default
         logger.debug(f"Font family '{font_family}' not found in system, using default")
 
-    # Case 3: Fallback to default font
     path = _resolve_font_path(default_font_file)
     return _load_and_set_font(app, path, font)
 

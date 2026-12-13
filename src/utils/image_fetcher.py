@@ -11,7 +11,6 @@ from PyQt6.QtNetwork import (
     QNetworkRequest,
 )
 
-# Attempt to import DatabaseManager, handling potential path variations
 try:
     from managers.db_manager import DatabaseManager
 except ImportError:
@@ -25,7 +24,6 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-# Global network manager - shared across all fetchers, lives on main thread
 _network_manager: Optional[QNetworkAccessManager] = None
 
 
@@ -46,7 +44,6 @@ def time_function(func):
         result = func(*args, **kwargs)
         end_time = time.time()
         execution_time = (end_time - start_time) * 1000
-        # Only log if it takes a noticeable amount of time (>10ms) to reduce spam
         if execution_time > 10:
             logger.debug(f"{func.__name__} executed in {execution_time:.2f}ms")
         return result
@@ -99,12 +96,10 @@ class ImageFetcher(QObject):
         request.setRawHeader(b"User-Agent", b"Mozilla/5.0")
 
         self._reply = manager.get(request)
-        # ignore type error for connect
         self._reply.finished.connect(self._on_finished)  # type: ignore
 
     def _on_finished(self) -> None:
         """Handle the network reply."""
-        # Guard Clause: Invalid state
         if self._stopped or self._reply is None:
             if self._reply:
                 self._reply.deleteLater()
@@ -114,7 +109,6 @@ class ImageFetcher(QObject):
         self._reply = None
 
         try:
-            # Guard Clause: Network Error
             if reply.error() != QNetworkReply.NetworkError.NoError:
                 logger.debug(
                     f"Failed to fetch image from {self.url}: {reply.errorString()}"
@@ -123,8 +117,7 @@ class ImageFetcher(QObject):
                     self.finished.emit(b"")
                 return
 
-            # 3. Success Path
-            data = reply.readAll().data()  # .data() returns Python bytes
+            data = reply.readAll().data()
 
             if self._start_time:
                 download_time = (time.time() - self._start_time) * 1000
@@ -140,7 +133,6 @@ class ImageFetcher(QObject):
         finally:
             reply.deleteLater()
 
-    # Legacy method for compatibility
     def run(self) -> None:
         self.start()
 
@@ -155,7 +147,6 @@ class ImageFetcher(QObject):
             if send_request(url):
                 return url
 
-        # Fallback
         return url_list[0]
 
     @staticmethod
@@ -165,21 +156,16 @@ class ImageFetcher(QObject):
         Get the best header image URL for a given app ID.
         Prioritizes Local DB
         """
-        # Try DB for the specific hash URL
         if DatabaseManager:
             try:
-                # Force string for DB lookup consistency
                 db_url = DatabaseManager().get_header_url(str(app_id))
                 if db_url:
                     # logger.debug(f"DB Cache HIT for AppID {app_id}")
                     return db_url
-                # else:
                 #     logger.debug(f"DB Cache MISS for AppID {app_id}")
             except Exception as e:
-                # LOG the error instead of silently passing
                 logger.warning(f"DB Cache lookup failed for AppID {app_id}: {e}")
 
-        # 2. Fallback to generic URL construction
         base_urls = [
             f"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app_id}/header.jpg",
             f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/header.jpg",
@@ -187,13 +173,11 @@ class ImageFetcher(QObject):
             f"https://cdn.akamai.steamstatic.com/steam/apps/{app_id}/library_hero.jpg",
         ]
 
-        # Specific override for known issues
         if str(app_id) == "3949040":
             return (
                 "https://cdn.akamai.steamstatic.com/steam/apps/3949040/library_hero.jpg"
             )
 
-        # Return first URL immediately - validation is too slow for UI lists
         return base_urls[0]
 
     @staticmethod

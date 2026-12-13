@@ -23,7 +23,6 @@ logger = logging.getLogger(__name__)
 class StatusDialog(QDialog):
     """Dialog showing the status of tools for the last installed game."""
 
-    # Status colors
     STATUS_OK = "#00FF00"
     STATUS_IN_PROGRESS = "#FFA500"
     STATUS_ERROR = "#FF0000"
@@ -35,7 +34,6 @@ class StatusDialog(QDialog):
         self.resize(450, 180)
         self.setMinimumSize(400, 150)
 
-        # UI State placeholders
         self.ddm_status: str = ""
         self.ddm_status_text: str = ""
         self.slscheevo_status: str = ""
@@ -44,7 +42,6 @@ class StatusDialog(QDialog):
         self.steamless_status_text: str = ""
         self.last_game_name: str = ""
 
-        # Main Layout
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(10, 10, 10, 10)
         self.layout.setSpacing(5)
@@ -59,7 +56,6 @@ class StatusDialog(QDialog):
         settings = get_settings()
         accent_color = settings.value("accent_color", "#C06C84")
 
-        # Set defaults first
         self.ddm_status = accent_color
         self.ddm_status_text = "Not run"
         self.slscheevo_status = accent_color
@@ -74,7 +70,6 @@ class StatusDialog(QDialog):
         task_manager = self.parent_window.task_manager
         status = task_manager.get_component_status()
 
-        # Map status strings to colors
         status_map = {
             "ok": task_manager.STATUS_OK,
             "in_progress": task_manager.STATUS_IN_PROGRESS,
@@ -124,7 +119,6 @@ class StatusDialog(QDialog):
         status_layout.setContentsMargins(0, 0, 0, 0)
         status_layout.setSpacing(3)
 
-        # Rows
         status_layout.addLayout(
             self._create_status_row(
                 " Download Manager", self.ddm_status, self.ddm_status_text

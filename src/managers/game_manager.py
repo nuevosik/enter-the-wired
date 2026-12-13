@@ -28,12 +28,11 @@ from utils.wrapper_metadata import load_selected_dlcs, persist_selected_dlcs
 
 logger = logging.getLogger(__name__)
 
-# Update status constants
 UPDATE_STATUS = {
     "UPDATE_AVAILABLE": "update_available",
     "UP_TO_DATE": "up_to_date",
     "CANNOT_DETERMINE": "cannot_determine",
-    "CHECKING": "checking",  # While async update check is running
+    "CHECKING": "checking",
 }
 
 
@@ -43,29 +42,25 @@ class GameManager(QObject):
     Manages game metadata, library view, and game-related operations.
     """
 
-    # Signals
     game_updated = pyqtSignal(str)
     library_updated = pyqtSignal()
     game_selected = pyqtSignal(str)
-    scan_complete = pyqtSignal(int)  # Emits number of games found
-    game_update_status_changed = pyqtSignal(str, str)  # (appid, update_status)
+    scan_complete = pyqtSignal(int)
+    game_update_status_changed = pyqtSignal(str, str)
 
     def __init__(self, main_window):
         super().__init__()
         self.main_window = main_window
         self.settings = main_window.settings
 
-        # Game library data
         self.games = []
         self.selected_game = None
         self.filtered_games = []
 
-        # Manifest check task management
         self.manifest_check_task = None
         self.manifest_check_runner = None
         self._games_to_check = []
 
-        # Library scan task management
         self.scan_runner = None
         self._scan_cancelled = False
 
@@ -81,7 +76,6 @@ class GameManager(QObject):
         # TODO: Implement game addition logic
         logger.info(f"Adding game to library: {game_data.get('game_name', 'Unknown')}")
         self.games.append(game_data)
-        # Sort the main games list
         self.games = self._get_sorted_games(self.games)
         self._apply_filters()
         self.library_updated.emit()
@@ -91,7 +85,6 @@ class GameManager(QObject):
         # TODO: Implement game removal logic
         logger.info(f"Removing game from library: {game_id}")
         self.games = [g for g in self.games if g.get("appid") != game_id]
-        # Sort the main games list
         self.games = self._get_sorted_games(self.games)
         self._apply_filters()
         self.library_updated.emit()
@@ -127,7 +120,6 @@ class GameManager(QObject):
         for i, game in enumerate(self.games):
             if game.get("appid") == game_id:
                 self.games[i].update(game_data)
-                # Sort the main games list after update
                 self.games = self._get_sorted_games(self.games)
                 self.game_updated.emit(game_id)
                 self._apply_filters()
@@ -167,7 +159,6 @@ class GameManager(QObject):
         Start async update checking for all games in the library.
         Games appear with 'checking' status initially, then update individually.
         """
-        # Cancel any existing task by stopping it and waiting for cleanup
         if (
             self.manifest_check_task is not None
             or self.manifest_check_runner is not None
@@ -175,7 +166,6 @@ class GameManager(QObject):
             logger.info("Cancelling previous manifest check task")
             self.cancel_update_checks()
 
-        # Get games with valid appids
         self._games_to_check = [
             g for g in self.games if g.get("appid") not in ("0", "N/A", "unknown")
         ]
@@ -188,10 +178,8 @@ class GameManager(QObject):
             f"Starting async update check for {len(self._games_to_check)} games"
         )
 
-        # Create new task
         self.manifest_check_task = ManifestCheckTask(self._games_to_check)
 
-        # Connect signals
         self.manifest_check_task.game_update_checked.connect(
             self._on_game_update_checked
         )
@@ -199,9 +187,7 @@ class GameManager(QObject):
         self.manifest_check_task.completed.connect(self._on_update_check_completed)
         self.manifest_check_task.error.connect(self._on_update_check_error)
 
-        # Start task via TaskRunner
         self.manifest_check_runner = TaskRunner()
-        # Connect to cleanup_complete to clear references AFTER thread finishes
         self.manifest_check_runner.cleanup_complete.connect(
             self._on_manifest_check_runner_cleanup
         )
@@ -209,12 +195,10 @@ class GameManager(QObject):
 
     def _on_game_update_checked(self, appid, update_status):
         """Handle individual game update check result"""
-        # Find and update the game
         for game in self.games:
             if game.get("appid") == appid:
                 game["update_status"] = update_status
                 logger.debug(f"Updated status for game {appid}: {update_status}")
-                # Emit specific signal for individual game update (UI can choose to update just that item)
                 self.game_update_status_changed.emit(appid, update_status)
                 break
 
@@ -227,8 +211,6 @@ class GameManager(QObject):
     def _on_update_check_completed():
         """Handle update check completion"""
         logger.info("All game updates checked")
-        # Note: We don't clear references here
-        # They will be cleared by _on_manifest_check_runner_cleanup when thread finishes
 
     @staticmethod
     def _on_update_check_error(error_info):
@@ -238,8 +220,6 @@ class GameManager(QObject):
             f"Error during update check: {exc_msg}",
             exc_info=(exc_type, exc_msg, exc_traceback),
         )
-        # Note: We don't clear references here
-        # They will be cleared by _on_manifest_check_runner_cleanup when thread finishes
 
     def _on_manifest_check_runner_cleanup(self):
         """Handle TaskRunner cleanup completion - called when thread finishes"""
@@ -255,18 +235,14 @@ class GameManager(QObject):
         """
         logger.info("Starting async scan of Steam libraries for installed Steam games...")
 
-        # Reset cancel flag
         self._scan_cancelled = False
 
-        # Clear existing games before scanning
         self.games.clear()
         self.filtered_games.clear()
 
-        # Create a worker function that does the scanning
         def do_scan():
             return self._perform_scan()
 
-        # Use TaskRunner to run in background thread
         self.scan_runner = TaskRunner()
         self.scan_runner.run(do_scan)
 
@@ -296,7 +272,6 @@ class GameManager(QObject):
         games_found = 0
         scanned_libraries = 0
 
-        # Cache the main Steam installation path to avoid repeated lookups
         steam_install_path = find_steam_install()
 
         for library_path in steam_libraries:
@@ -318,28 +293,21 @@ class GameManager(QObject):
             games_found,
             accela_games_found,
         )
-        # Sort games after scanning
         self.games = self._get_sorted_games(self.games)
         self._apply_filters()
 
-        # Fix SLSsteam config indentation if needed (before syncing)
         self._fix_slssteam_config()
 
-        # Sync games to SLSsteam config if integration is enabled
         self._sync_games_to_slssteam_config()
 
-        # Sync missing apptokens from manifests
         self._sync_app_tokens_from_manifests()
 
-        # Emit signals on main thread using QTimer.singleShot
         def update_ui():
             self.library_updated.emit()
             self.scan_complete.emit(games_found)
 
         QTimer.singleShot(0, update_ui)
 
-        # Start async update checking for all collected games (called directly, not in QTimer)
-        # This ensures it always runs even if the UI signals are delayed
         if games_found > 0:
             logger.info("Starting async update check for collected games")
             self.check_game_updates_async()
@@ -361,9 +329,7 @@ class GameManager(QObject):
 
         seen_paths = {game.get("install_path") for game in self.games}
 
-        # Scan all installed Steam game directories in this library.
         try:
-            # Use scandir for better error handling during concurrent modifications
             with os.scandir(common_path) as entries:
                 for entry in entries:
                     if self._scan_cancelled:
@@ -401,7 +367,6 @@ class GameManager(QObject):
                                 game_name,
                             )
                     except (OSError, FileNotFoundError, PermissionError):
-                        # Skip entries that can't be accessed
                         continue
 
         except OSError as e:
@@ -416,7 +381,6 @@ class GameManager(QObject):
         Returns True if there are files or folders other than the marker folders.
         """
         try:
-            # Common names to ignore (case-insensitive)
             ignore_names = {".accela", ".depotdownloader", "desktop.ini", "thumbs.db"}
 
             with os.scandir(game_path) as entries:
@@ -425,16 +389,12 @@ class GameManager(QObject):
                         name = entry.name
                         lname = name.lower()
 
-                        # Skip ACCELA marker folders (case-insensitive)
-                        # Skip typical OS metadata files and any hidden file (starts with '.')
                         if lname in ignore_names or name.startswith("."):
                             continue
 
-                        # If we find any file or directory that is not ignored, treat it as content
                         if entry.is_file() or entry.is_dir():
                             return True
                     except (OSError, FileNotFoundError, PermissionError):
-                        # Skip entries that can't be accessed
                         continue
 
             return False
@@ -469,13 +429,11 @@ class GameManager(QObject):
         if not is_slssteam_mode_enabled():
             return
 
-        # Get config path
         config_path = get_user_config_path()
         if not config_path.exists():
             logger.debug("SLSsteam config.yaml not found, skipping sync")
             return
 
-        # Add each game's AppID to AdditionalApps
         added_count = 0
         for game in self.games:
             if not game.get("is_accela_install"):
@@ -498,7 +456,6 @@ class GameManager(QObject):
         if not is_slssteam_mode_enabled():
             return
 
-        # Get paths
         config_path = get_user_config_path()
         if not config_path.exists():
             logger.debug("SLSsteam config.yaml not found, skipping token sync")
@@ -509,11 +466,9 @@ class GameManager(QObject):
             logger.debug("morrenus_manifests directory not found")
             return
 
-        # Get existing tokens from config
         existing_tokens = get_app_tokens(config_path)
         logger.debug(f"Found {len(existing_tokens)} existing AppTokens in config")
 
-        # Pattern to extract app_id from filename: accela_fetch_{app_id}.zip
         zip_pattern = re.compile(r"^accela_fetch_(\d+)\.zip$")
 
         tokens_added = 0
@@ -527,12 +482,10 @@ class GameManager(QObject):
 
                 app_id = match.group(1)
 
-                # Skip if token already exists for this app_id
                 if app_id in existing_tokens:
                     tokens_skipped += 1
                     continue
 
-                # Extract token from ZIP
                 try:
                     with zipfile.ZipFile(zip_file, "r") as zip_ref:
                         lua_files = [
@@ -543,7 +496,6 @@ class GameManager(QObject):
 
                         lua_content = zip_ref.read(lua_files[0]).decode("utf-8")
 
-                        # Extract token using the same pattern as ProcessZipTask
                         token_pattern = r'addtoken\s*\(\s*\d+\s*,\s*"([^"]+)"\s*\)'
                         token_match = re.search(
                             token_pattern, lua_content, re.IGNORECASE
@@ -554,7 +506,6 @@ class GameManager(QObject):
 
                         app_token = token_match.group(1)
 
-                        # Add token to config
                         if add_app_token(config_path, app_id, app_token):
                             tokens_added += 1
                             logger.info(
@@ -599,17 +550,13 @@ class GameManager(QObject):
             marker_path = marker_path or self._get_accela_marker_path(game_path)
             is_accela_install = bool(marker_path)
 
-            # Try to read appmanifest to get AppID and other metadata
             appmanifest_path, appid = self._parse_acf_for_appid(library_path, game_name)
 
-            # Warn if AppID could not be determined
             if not appid:
                 logger.warning(
                     f"FAILED to determine AppID for '{game_name}'. Game will have AppID='0' (unknown). This may happen if the ACF file's installdir doesn't match the folder name exactly."
                 )
 
-            # Initialize game data dictionary early so we can populate it
-            # Determine install directory name
             install_dir = game_name
 
             game_data = {
@@ -619,7 +566,7 @@ class GameManager(QObject):
                 "install_path": game_path,
                 "library_path": library_path,
                 "library_index": get_library_index(library_path, steam_path),
-                "size_on_disk": 0,  # Will be calculated below
+                "size_on_disk": 0,
                 "source": "ACCELA" if is_accela_install else "Steam",
                 "is_accela_install": is_accela_install,
                 "depot_downloader_path": marker_path or "",
@@ -627,17 +574,14 @@ class GameManager(QObject):
                 "appmanifest_path": appmanifest_path or "",
             }
 
-            # Load persisted wrapper metadata (selected DLC IDs) for uninstall cleanup.
             if is_accela_install:
                 persisted_selected_dlcs = load_selected_dlcs(game_path)
                 if persisted_selected_dlcs:
                     game_data["selected_dlcs"] = persisted_selected_dlcs
-                    # Keep compatibility with existing cleanup path that expects a dlcs mapping.
                     game_data["dlcs"] = {
                         dlc_id: "" for dlc_id in persisted_selected_dlcs
                     }
                 elif os.name == "nt" and appid and appid not in ("0", "N/A", "unknown"):
-                    # Best-effort migration for older installs without persisted DLC metadata.
                     inferred_selected_dlcs = (
                         self._infer_selected_dlcs_from_applist_and_manifest(appid)
                     )
@@ -651,11 +595,9 @@ class GameManager(QObject):
                                 f"Migrated and persisted {len(inferred_selected_dlcs)} DLC ID(s) for AppID {appid}"
                             )
 
-            # Get file size - try ACF first, fall back to manual calculation
             size_on_disk = 0
             acf_size_available = False
 
-            # Check for ACF file data first
             if appmanifest_path and os.path.exists(appmanifest_path):
                 acf_size_available = self._parse_acf_for_metadata(
                     appmanifest_path, game_data
@@ -663,7 +605,6 @@ class GameManager(QObject):
                 if acf_size_available:
                     size_on_disk = game_data["size_on_disk"]
 
-            # Only calculate size manually if ACF doesn't have a valid SizeOnDisk
             if not acf_size_available:
                 logger.debug(
                     f"ACF SizeOnDisk not available, calculating size manually for {game_name}"
@@ -677,21 +618,15 @@ class GameManager(QObject):
                                 return None
                             filepath = os.path.join(dirpath, filename)
                             try:
-                                # Use lstat to get file size without following symlinks
-                                # This avoids issues with broken symlinks
                                 if os.path.isfile(filepath) or os.path.islink(filepath):
                                     size_on_disk += os.lstat(filepath).st_size
                             except (OSError, FileNotFoundError, PermissionError):
-                                # Skip files that can't be accessed (broken symlinks, permission errors, etc.)
                                 pass
                 except OSError:
                     pass
 
-            # Update the size in game_data
             game_data["size_on_disk"] = size_on_disk
 
-            # Set default update status to "checking" - will be checked asynchronously
-            # Only if appid is valid
             if appid and appid not in ("0", "N/A", "unknown"):
                 game_data["update_status"] = UPDATE_STATUS["CHECKING"]
             else:
@@ -710,7 +645,6 @@ class GameManager(QObject):
         appmanifest_path = None
         appid = None
 
-        # Look for appmanifest files in steamapps
         steamapps_path = os.path.join(library_path, "steamapps")
         if os.path.exists(steamapps_path):
             logger.debug(f"Looking for ACF match for game: '{game_name}'")
@@ -727,13 +661,11 @@ class GameManager(QObject):
                                 continue
                             test_manifest_path = entry.path
 
-                            # Parse ACF to check if this is the right game
                             try:
                                 with open(
                                     test_manifest_path, "r", encoding="utf-8"
                                 ) as f:
                                     content = f.read()
-                                    # Extract installdir using regex
                                     match = re.search(
                                         r'"installdir"\s+"([^"]+)"', content
                                     )
@@ -743,12 +675,10 @@ class GameManager(QObject):
                                             f"  Checking {entry.name}: installdir='{installdir}'"
                                         )
 
-                                        # Check if this manifest matches the current game
                                         if installdir == game_name or (
                                             installdir.lower() == game_name.lower()
                                         ):
                                             appmanifest_path = test_manifest_path
-                                            # Extract appid from filename
                                             appid = entry.name.replace(
                                                 "appmanifest_", ""
                                             ).replace(".acf", "")
@@ -758,7 +688,7 @@ class GameManager(QObject):
                                             logger.debug(
                                                 f"Successfully determined AppID for '{game_name}': {appid}"
                                             )
-                                            break  # Found the right manifest, stop looking
+                                            break
                             except (OSError, IOError, PermissionError):
                                 logger.debug(
                                     f"  Error reading {entry.name}: file may be in use or inaccessible"
@@ -779,26 +709,21 @@ class GameManager(QObject):
             with open(appmanifest_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
-                # Extract name using regex
                 name_match = re.search(r'"name"\s+"([^"]+)"', content)
                 if name_match:
                     game_data["game_name"] = name_match.group(1)
 
-                # Extract buildid using regex
                 buildid_match = re.search(r'"buildid"\s+"([^"]+)"', content)
                 if buildid_match:
                     game_data["buildid"] = buildid_match.group(1)
 
-                # Extract LastUpdated using regex
                 lastupdated_match = re.search(r'"LastUpdated"\s+"([^"]+)"', content)
                 if lastupdated_match:
                     game_data["last_updated"] = lastupdated_match.group(1)
 
-                # Extract SizeOnDisk using regex (only use if non-zero)
                 sizeon_disk_match = re.search(r'"SizeOnDisk"\s+"([^"]+)"', content)
                 if sizeon_disk_match:
                     acf_size = int(sizeon_disk_match.group(1))
-                    # Only use ACF size if it's greater than 0
                     if acf_size > 0:
                         game_data["size_on_disk"] = acf_size
                         acf_size_available = True
@@ -840,10 +765,8 @@ class GameManager(QObject):
         """Clean up GameManager resources"""
         logger.info("Cleaning up GameManager")
 
-        # Stop any running manifest check task
         self.cancel_update_checks()
 
-        # Stop any running scan
         self._scan_cancelled = True
         if self.scan_runner is not None:
             try:
@@ -892,7 +815,6 @@ class GameManager(QObject):
         confirm_msg = f"Are you sure you want to uninstall '{game_name}'?\n\n"
         is_accela_install = game_data.get("is_accela_install", False)
 
-        # Warn if appid is unknown
         if not appid or appid in ("0", "N/A", "unknown"):
             confirm_msg += "⚠️ WARNING: AppID is unknown for this game.\n"
             if platform.system() == "Linux":
@@ -904,11 +826,9 @@ class GameManager(QObject):
         confirm_msg += "This will permanently delete:\n"
         confirm_msg += f"• Game folder: {install_path}\n"
 
-        # Only show ACF removal if appid is valid
         if appid and appid not in ("0", "N/A", "unknown"):
             confirm_msg += f"• Steam app manifest ({appid}.acf)\n"
 
-        # Check for additional items that would be removed
         if (
             platform.system() == "Linux"
             and appid
@@ -922,13 +842,11 @@ class GameManager(QObject):
                 )
                 userdata_path = os.path.join(steam_dir, "userdata")
 
-                # Check if compatdata exists
                 if os.path.exists(compatdata_path):
                     confirm_msg += (
                         f"• Proton/Wine compatibility data: {compatdata_path}\n"
                     )
 
-                # Check if userdata exists
                 if os.path.exists(userdata_path):
                     has_saves = False
                     try:
@@ -1017,14 +935,12 @@ class GameManager(QObject):
         import platform
 
         try:
-            # Remove game folder
             if install_path and os.path.exists(install_path):
                 import shutil
 
                 shutil.rmtree(install_path)
                 logger.info(f"Removed game folder: {install_path}")
 
-            # Remove ACF file
             if library_path and appid != "N/A":
                 acf_path = os.path.join(
                     library_path, "steamapps", f"appmanifest_{appid}.acf"
@@ -1033,7 +949,6 @@ class GameManager(QObject):
                     os.remove(acf_path)
                     logger.info(f"Removed ACF file: {acf_path}")
 
-            # Remove depot file
             if (
                 game_data.get("is_accela_install")
                 and appid
@@ -1049,15 +964,12 @@ class GameManager(QObject):
                         f"Failed to remove depot file for appid {appid}: {e}"
                     )
 
-            # Remove platform-specific data
             if platform.system() == "Linux":
                 self._remove_linux_game_data(appid, remove_compatdata, remove_saves)
 
-                # Remove shortcuts only if explicitly requested
                 if remove_shortcuts:
                     self._remove_linux_shortcuts_and_icons(appid)
 
-                # Remove from SLSsteam config.yaml AdditionalApps list
                 if (
                     remove_from_library
                     and appid
@@ -1069,7 +981,6 @@ class GameManager(QObject):
             elif platform.system() == "Windows":
                 self._remove_windows_game_data(appid, game_data)
 
-            # Remove from game manager
             self.remove_game(appid)
 
             return True, None
@@ -1088,14 +999,12 @@ class GameManager(QObject):
 
         from core.steam_helpers import get_steam_libraries
 
-        # CRITICAL SAFETY CHECK: Never remove compatdata/saves for invalid appids
         if not appid or appid in ("0", "N/A", "unknown"):
             logger.warning(
                 f"Skipping compatdata/saves removal for invalid appid: {appid}"
             )
             return
 
-        # Validate appid is numeric
         if not str(appid).isdigit():
             logger.error(
                 f"Invalid appid format: {appid}. Must be numeric. Skipping compatdata/saves removal."
@@ -1106,10 +1015,8 @@ class GameManager(QObject):
         if not steam_libraries:
             return
 
-        # Use the first (primary) Steam library
         steam_dir = steam_libraries[0]
 
-        # Remove compatdata
         if remove_compatdata:
             compatdata_path = os.path.join(steam_dir, "steamapps", "compatdata", appid)
             if os.path.exists(compatdata_path):
@@ -1123,12 +1030,10 @@ class GameManager(QObject):
                         f"Failed to remove compatdata {compatdata_path}: {e}"
                     )
 
-        # Remove Steam Cloud saves
         if remove_saves:
             userdata_path = os.path.join(steam_dir, "userdata")
             if os.path.exists(userdata_path):
                 try:
-                    # Find all user directories
                     for user_dir in os.listdir(userdata_path):
                         user_path = os.path.join(userdata_path, user_dir)
                         if os.path.isdir(user_path):
@@ -1151,14 +1056,12 @@ class GameManager(QObject):
         import os
         from pathlib import Path
 
-        # CRITICAL SAFETY CHECK: Never remove shortcuts/icons for invalid appids
         if not appid or appid in ("0", "N/A", "unknown"):
             logger.warning(
                 f"Skipping shortcuts/icons removal for invalid appid: {appid}"
             )
             return
 
-        # Validate appid is numeric
         if not str(appid).isdigit():
             logger.error(
                 f"Invalid appid format: {appid}. Must be numeric. Skipping shortcuts/icons removal."
@@ -1166,10 +1069,8 @@ class GameManager(QObject):
             return
 
         try:
-            # Remove desktop entry
             desktop_dir = Path.home() / ".local" / "share" / "applications"
             if desktop_dir.exists():
-                # Look for desktop files that contain the appid in the Exec line
                 desktop_files_removed = 0
                 for desktop_file in desktop_dir.glob("*.desktop"):
                     try:
@@ -1187,13 +1088,11 @@ class GameManager(QObject):
                 if desktop_files_removed == 0:
                     logger.info(f"No desktop entries found for AppID {appid}")
 
-            # Remove icons
             icon_base = Path.home() / ".local" / "share" / "icons" / "hicolor"
             if icon_base.exists():
                 icon_name = f"steam_icon_{appid}.png"
                 icons_removed = 0
 
-                # Remove icons from all size directories
                 for size_dir in icon_base.glob("*x*"):
                     if size_dir.is_dir():
                         apps_dir = size_dir / "apps"
@@ -1229,28 +1128,24 @@ class GameManager(QObject):
             logger.debug("Skipping GreenLuma cleanup for non-ACCELA install")
             return
 
-        # AppList cleanup on Windows should only run when GreenLuma wrapper mode is enabled.
         if not is_greenluma_wrapper_mode_enabled():
             logger.debug(
                 "GreenLuma wrapper mode is disabled, skipping AppList cleanup"
             )
             return
 
-        # CRITICAL SAFETY CHECK: Never remove AppList files for invalid appids
         if not appid or appid in ("0", "N/A", "unknown"):
             logger.warning(
                 f"Skipping GreenLuma AppList cleanup for invalid appid: {appid}"
             )
             return
 
-        # Validate appid is numeric
         if not str(appid).isdigit():
             logger.error(
                 f"Invalid appid format: {appid}. Must be numeric. Skipping GreenLuma cleanup."
             )
             return
 
-        # Find Steam installation path
         steam_path = find_steam_install()
         if not steam_path:
             logger.warning(
@@ -1258,7 +1153,6 @@ class GameManager(QObject):
             )
             return
 
-        # Locate AppList directory
         app_list_dir = os.path.join(steam_path, "AppList")
         if not os.path.exists(app_list_dir):
             logger.info(
@@ -1274,9 +1168,8 @@ class GameManager(QObject):
     @staticmethod
     def _find_and_delete_greenluma_files(app_list_dir, appid):
         """Find and delete GreenLuma files for the given AppID."""
-        # Step 1: Find all .txt files that contain this appid
         files_to_delete = []
-        all_files_data = []  # List of tuples (filename, filepath, appid_content)
+        all_files_data = []
 
         try:
             for filename in os.listdir(app_list_dir):
@@ -1285,10 +1178,8 @@ class GameManager(QObject):
                     try:
                         with open(filepath, "r", encoding="utf-8") as f:
                             content = f.read().strip()
-                            # Store all files for later renumbering
                             all_files_data.append((filename, filepath, content))
 
-                            # Check if this file contains our appid
                             if content == str(appid):
                                 files_to_delete.append((filename, filepath))
                                 logger.info(
@@ -1300,7 +1191,6 @@ class GameManager(QObject):
             logger.error(f"Error scanning AppList directory {app_list_dir}: {e}")
             return
 
-        # Step 2: Delete files containing this appid
         for filename_to_delete, filepath in files_to_delete:
             try:
                 os.remove(filepath)
@@ -1308,27 +1198,22 @@ class GameManager(QObject):
             except OSError as e:
                 logger.warning(f"Failed to delete GreenLuma file {filepath}: {e}")
 
-        # Step 3: Renumber remaining files to maintain sequential numbering
-        # Build list of remaining files (those that don't contain our appid)
         remaining_files = [
             (fname, fpath, fcontent)
             for fname, fpath, fcontent in all_files_data
             if fpath not in [f[1] for f in files_to_delete]
         ]
 
-        # Sort remaining files by their current number
         def extract_number(fname):
             match = re.match(r"^(\d+)\.txt$", fname)
             return int(match.group(1)) if match else 0
 
         remaining_files.sort(key=lambda x: extract_number(x[0]))
 
-        # Renumber all remaining files sequentially starting from 0
         for index, (old_filename, old_filepath, content) in enumerate(remaining_files):
             new_filename = f"{index}.txt"
             new_filepath = os.path.join(app_list_dir, new_filename)
 
-            # Only rename if the filename will change
             if old_filename != new_filename:
                 try:
                     os.rename(old_filepath, new_filepath)

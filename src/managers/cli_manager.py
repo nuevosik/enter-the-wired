@@ -37,7 +37,6 @@ from utils.yaml_config_manager import (
     is_slssteam_mode_enabled,
 )
 
-# Import text menus for CLI mode (urwid-based, cross-platform)
 from ui.text_menus import (
     select_depots,
     select_dlcs,
@@ -76,14 +75,12 @@ def _get_terminal_command(
     if sys.platform != "linux":
         return None
 
-    # Get the directory where accela is installed
     script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     run_script = str(os.path.join(script_dir, "run.sh"))
 
     if not os.path.exists(run_script):
         return None
 
-    # Build the base command
     if appid:
         base_cmd = [run_script, "-cli", "--appid", str(appid)]
     elif zip_path:
@@ -91,7 +88,6 @@ def _get_terminal_command(
     else:
         return None
 
-    # Find first available terminal
     for terminal in LINUX_TERMINALS:
         term_path = shutil.which(terminal[0])
         if term_path:
@@ -135,17 +131,14 @@ def run_cli_mode(
         logger: Logger instance
         appid: Optional AppID to download manifest from Morrenus API
     """
-    # Load settings for CLI mode
     settings = get_settings()
 
     logger.info("=" * 50)
     logger.info("ACCELA CLI Mode")
     logger.info("=" * 50)
 
-    # Fix GreenLuma offline mode
     fix_greenluma_offline_mode()
 
-    # Apply ACCELA theme
     from main import update_appearance
 
     accent_color = settings.value("accent_color", "#C06C84")
@@ -159,7 +152,6 @@ def run_cli_mode(
     else:
         logger.warning("CLI mode: failed to load custom font")
 
-    # If appid is provided, download manifest from Morrenus API
     if appid:
         logger.info(f"Downloading manifest for AppID {appid} from Morrenus API")
         zip_path, error = download_morrenus_manifest(str(appid))
@@ -198,7 +190,6 @@ def run_cli_mode(
             f"\n[{current_job}/{total_zips}] Processing: {os.path.basename(zip_path) if zip_path else 'Unknown'}"
         )
 
-        # Step 1: Process ZIP file
         logger.info("Parsing ZIP file...")
         zip_task = ProcessZipTask()
 
@@ -208,11 +199,9 @@ def run_cli_mode(
             game_data_holder[0] = result
             loop.quit()
 
-        # TaskRunner.run() returns the worker
         zip_task_runner = TaskRunner()
         zip_task_runner.run(zip_task.run, zip_path).finished.connect(on_zip_processed)
 
-        # Create a local event loop to wait for ZIP processing
         loop = QEventLoop()
         zip_task_runner.cleanup_complete.connect(loop.quit)
         loop.exec()
@@ -225,7 +214,6 @@ def run_cli_mode(
             )
             continue
 
-        # Step 2: Show depot selection menu
         logger.info(
             f"Showing depot selection for: {game_data.get('game_name', 'Unknown')}"
         )
@@ -245,7 +233,6 @@ def run_cli_mode(
 
         logger.info(f"Selected {len(selected_depots)} depots")
 
-        # Step 2.5: DLC selection (Windows + GreenLuma wrapper only)
         if (
             sys.platform == "win32"
             and is_greenluma_wrapper_mode_enabled()
@@ -259,7 +246,6 @@ def run_cli_mode(
                 game_data["selected_dlcs"] = selected_dlcs
                 logger.info(f"Selected {len(selected_dlcs)} DLCs")
 
-        # Step 3: Get destination path (respects Steam integration settings)
         dest_path = get_destination_path_cli()
 
         if not dest_path:
@@ -268,7 +254,6 @@ def run_cli_mode(
 
         logger.info(f"Destination: {dest_path}")
 
-        # Step 4: Start download
         logger.info("\n" + "=" * 40)
         logger.info("Starting download...")
         logger.info("=" * 40)
@@ -278,13 +263,11 @@ def run_cli_mode(
         download_task = DownloadDepotsTask()
         download_task.progress.connect(logger.info)
 
-        # TaskRunner.run() returns the worker, store it
         download_task_runner = TaskRunner()
         download_worker = download_task_runner.run(
             download_task.run, game_data, selected_depots, dest_path
         )
 
-        # Wait for download to complete
         download_loop = QEventLoop()
 
         def on_download_complete():
@@ -293,12 +276,10 @@ def run_cli_mode(
         download_worker.finished.connect(on_download_complete)
         download_loop.exec()
 
-        # Step 5: Run all post-processing steps
         logger.info("\n" + "=" * 40)
         logger.info("Running post-processing...")
         logger.info("=" * 40)
 
-        # Create a CLI task manager to handle all post-processing
         cli_task_manager = CLITaskManager(settings, logger)
         cli_task_manager.run_post_processing(game_data, download_task, dest_path)
 
@@ -311,23 +292,18 @@ def run_cli_mode(
     logger.info(f"All {total_zips} ZIP(s) processed")
     logger.info(f"{'=' * 50}")
 
-    # Stop all active TaskRunners to prevent QThread errors on exit
     TaskRunner.stop_all_active()
 
-    # Process pending events to ensure clean Qt shutdown
     app.processEvents()
 
-    # Remove Qt log handler and shutdown logging before exit to prevent atexit callback errors
-    # (the Qt C++ object may be deleted before Python's logging shutdown)
     from utils.logger import qt_log_handler
 
     root_logger = logging.getLogger()
     try:
         root_logger.removeHandler(qt_log_handler)
     except (RuntimeError, TypeError):
-        pass  # Handler may already be deleted
+        pass
 
-    # Manually shutdown logging to prevent atexit from trying to access deleted Qt objects
     logging.shutdown()
 
     sys.exit(0)
@@ -359,36 +335,27 @@ class CLITaskManager:
         self.current_dest_path = dest_path
         self.slssteam_mode_was_active = is_slssteam_mode_enabled()
 
-        # Get size on disk
         size_on_disk = 0
         if self.download_task:
             size_on_disk = self.download_task.total_download_size_for_this_job
             self.logger.info(f"Retrieved SizeOnDisk from download task: {size_on_disk}")
 
-        # Create ACF file
         self._create_acf_file(size_on_disk)
 
-        # Write app token to file for non-integrated installs
         self._write_app_token(dest_path)
 
-        # Move manifests to depotcache
         self._move_manifests_to_depotcache()
 
-        # Save main depot info
         self._save_main_depot_info()
 
-        # Persist selected DLC metadata for future uninstall cleanup
         self._persist_wrapper_metadata()
 
-        # Set Linux binary permissions
         if sys.platform == "linux":
             self._set_linux_binary_permissions()
 
-        # Add AppIDs to SLSsteam config on Linux
         if sys.platform == "linux" and self.slssteam_mode_was_active:
             self._add_appids_to_slssteam_config()
 
-        # Auto-apply Goldberg after download completion
         auto_apply_goldberg = self.settings.value(
             "auto_apply_goldberg", False, type=bool
         )
@@ -403,13 +370,11 @@ class CLITaskManager:
             if sys.platform == "linux":
                 self._set_linux_permissions(game_directory)
 
-        # Steamless processing
         steamless_enabled = self.settings.value("use_steamless", False, type=bool)
         if steamless_enabled:
             self.logger.info("Steamless is enabled, starting DRM removal...")
             self._run_steamless()
 
-        # Application shortcuts (Linux + Steam integration)
         shortcuts_enabled = self.settings.value(
             "create_application_shortcuts", False, type=bool
         )
@@ -421,7 +386,6 @@ class CLITaskManager:
             self.logger.info("Application shortcuts creation is enabled...")
             self._run_application_shortcuts()
 
-        # Achievement generation
         achievements_enabled = self.settings.value(
             "generate_achievements", False, type=bool
         )
@@ -429,7 +393,6 @@ class CLITaskManager:
             self.logger.info("Achievement generation is enabled...")
             self._run_achievement_generation()
 
-        # GreenLuma AppList files (Windows + GreenLuma wrapper)
         if self.slssteam_mode_was_active:
             if sys.platform == "win32":
                 self.logger.info(
@@ -617,7 +580,6 @@ class CLITaskManager:
                 self.logger.info("No libsteam_api.so or steam_api DLL found in game directory tree")
             return False
 
-        # Source Goldberg directory in bundled deps
         goldberg_src = Paths.deps("Goldberg")
         if not goldberg_src.exists():
             self.logger.error(f"Goldberg source not found: {goldberg_src}")
@@ -671,13 +633,11 @@ class CLITaskManager:
                             self.logger.warning(f"Failed to copy Goldberg DLL: {e}")
                 
                 elif is_linux:
-                    # Check if this directory has native .so files or DLLs
                     has_native_so = os.path.exists(os.path.join(dest_dir, "libsteam_api.so"))
                     has_dll = any(os.path.exists(os.path.join(dest_dir, base))
                                   for base in ("steam_api.dll", "steam_api64.dll"))
 
                     if has_native_so:
-                        # Native Linux: .so file logic with architecture detection
                         original_so_path = os.path.join(dest_dir, "libsteam_api.so")
                         if os.path.exists(original_so_path):
                             detected_arch = detect_elf_architecture(original_so_path)
@@ -707,7 +667,6 @@ class CLITaskManager:
                                 self.logger.warning(f"Failed to copy Goldberg SO: {e}")
 
                     if has_dll:
-                        # DLL logic (Proton/Wine)
                         original_dlls_in_dir = set()
                         for base in ("steam_api.dll", "steam_api64.dll"):
                             dll_path = os.path.join(dest_dir, base)
@@ -763,8 +722,6 @@ class CLITaskManager:
                         item_name_lower = item.name.lower()
                         if item_name_lower == "steam_appid.txt":
                             continue
-                        # On Linux, only copy .so files if the game has native .so files
-                        # On Windows, only copy .dll files if the game has .dll files
                         if is_linux and item_name_lower.endswith(".so"):
                             if not has_native_so:
                                 continue
@@ -946,7 +903,6 @@ class CLITaskManager:
         if not self.game_data:
             return
 
-        # Only available on Linux with Steam library integration enabled
         if sys.platform != "linux":
             self.logger.info("Application shortcuts are only supported on Linux")
             return
@@ -1029,7 +985,6 @@ class CLITaskManager:
         from utils.yaml_config_manager import is_slssteam_config_management_enabled
 
         try:
-            # Check if config management is enabled
             if not is_slssteam_config_management_enabled():
                 self.logger.debug(
                     "GreenLuma config management is disabled, skipping AppList file creation"
@@ -1052,15 +1007,12 @@ class CLITaskManager:
             if not game_appid:
                 return
 
-            # Create main AppList file
             self._create_applist_file(app_list_dir, game_appid)
 
-            # Create DLC AppList files
             selected_dlcs: list = self.game_data.get("selected_dlcs", [])
             for dlc_id in selected_dlcs:
                 self._create_applist_file(app_list_dir, dlc_id, is_dlc=True)
 
-            # Copy NoQuestion.bin and StealthMode.bin
             source_dir = Paths.deps()
             for filename in ["NoQuestion.bin", "StealthMode.bin"]:
                 source_path = os.path.join(source_dir, filename)

@@ -35,14 +35,11 @@ def _get_user_dotnet_path() -> str:
     For Linux/macOS, uses HOME/.dotnet.
     """
     if sys.platform == "win32":
-        # On Windows, dotnet-install.ps1 defaults to
-        # %LocalAppData%\Microsoft\dotnet
         local_app_data = os.environ.get(
             "LOCALAPPDATA", os.path.expandvars("%LocalAppData%")
         )
         return os.path.join(local_app_data, "Microsoft", "dotnet", "dotnet")
     else:
-        # On Linux/macOS, use HOME/.dotnet
         return os.path.expanduser("~/.dotnet/dotnet")
 
 
@@ -85,7 +82,6 @@ def get_dotnet_path() -> str | None:
 
     candidates.append(user_dotnet_exe)
 
-    # Deduplicate candidates while preserving order
     seen = set()
     unique_candidates = []
     for c in candidates:
@@ -136,19 +132,14 @@ def _install_dotnet_9_linux() -> bool:
     try:
         logger.info("Installing .NET 9 runtime via official installer script...")
 
-        # Set DOTNET_ROOT to ensure the install script uses and exposes
-        # the correct location
         env = os.environ.copy()
         dotnet_root = _get_user_dotnet_root()
         env["DOTNET_ROOT"] = dotnet_root
 
-        # Download and run the install script using the official method
         install_script_path = os.path.join(dotnet_root, "dotnet-install.sh")
 
-        # Create the dotnet root directory if it doesn't exist
         os.makedirs(dotnet_root, exist_ok=True)
 
-        # Download the script first
         logger.info("Downloading .NET 9 installer script...")
         download_cmd = None
         if shutil.which("curl"):
@@ -189,7 +180,6 @@ def _install_dotnet_9_linux() -> bool:
             )
             return False
 
-        # Make it executable and run it
         os.chmod(install_script_path, 0o755)
 
         logger.info("Running .NET 9 installer script...")
@@ -201,7 +191,6 @@ def _install_dotnet_9_linux() -> bool:
             env=env,
         )
 
-        # Cleanup script
         try:
             os.remove(install_script_path)
         except OSError:
@@ -365,19 +354,16 @@ def get_base_path(app_name: str = "ACCELA") -> Path:
             return Path(home) / ".local" / "share" / app_name
 
         tilde = os.path.expanduser("~")
-        if tilde not in ("~", ""):  # ensures it actually expanded
+        if tilde not in ("~", ""):
             return Path(tilde) / ".local" / "share" / app_name
 
-        # If all fails resort to same dir save
         return Path(".") / app_name
 
     elif system == "windows":
-        # Using AppData/Roaming instead of program directory
         appdata = os.environ.get("APPDATA")
         if appdata:
             base_path = Path(appdata) / app_name
 
-            # Check for existing ACCELA folder in program directory and move it
             old_path = Path(os.path.dirname(os.path.abspath(sys.argv[0]))) / app_name
             if old_path.exists() and not base_path.exists():
                 try:
@@ -387,41 +373,33 @@ def get_base_path(app_name: str = "ACCELA") -> Path:
 
             return base_path
         else:
-            # Fallback to program directory if APPDATA not found
             return Path(os.path.dirname(os.path.abspath(sys.argv[0]))) / app_name
 
-    elif system == "darwin":  # macOS
-        # Standard macOS location
+    elif system == "darwin":
         return Path.home() / "Library" / "Logs" / app_name
 
     else:
-        # Fallback directory for unknown platforms
         return Path.home() / ".logs" / app_name
 
 
 def _get_slscheevo_path() -> Path:
     """Get path to SLScheevo executable or Python script."""
 
-    # Running in a PyInstaller bundle -> use the embedded executable
     executable_name = "SLScheevo.exe" if sys.platform == "win32" else "SLScheevo"
     relative_path = f"SLScheevo/{executable_name}"
 
-    # Use Path.depot() for relative pathing directly inside the deps folder.
     binary_path = Paths.deps(relative_path)
     script_path = Paths.deps("SLScheevo/SLScheevo.py")
 
-    # Prefer the bundled executable over the Python script
     if binary_path.exists():
         logger.info(f"Using SLScheevo executable at: {binary_path}")
         return binary_path
 
-    # Fallback to Python script if executable not found
     if script_path.exists():
         logger.info(f"Using SLScheevo script at: {script_path}")
         return script_path
 
     logger.error(f"Could not find SLScheevo (tried: {binary_path}, {script_path})")
-    # Return binary_path anyway so error handling can deal with it
     return binary_path
 
 
@@ -433,18 +411,13 @@ def _ensure_template_file(save_dir: Path) -> None:
     """Ensure UserGameStats_TEMPLATE.bin exists in the save directory."""
     template_in_save_dir = save_dir / "data" / "UserGameStats_TEMPLATE.bin"
 
-    # If template already exists, no need to copy
     if template_in_save_dir.exists():
         return
 
-    # Find the original template file
     template_source = Paths.deps("SLScheevo/data/UserGameStats_TEMPLATE.bin")
 
-    # If we found the source template, copy it
     if template_source and template_source.exists():
-        # Create data directory if it doesn't exist
         (save_dir / "data").mkdir(exist_ok=True)
-        # Copy the template file
         try:
             shutil.copy2(template_source, template_in_save_dir)
             logger.info(f"Copied {str(template_source)} to {template_in_save_dir}")
@@ -455,13 +428,10 @@ def _ensure_template_file(save_dir: Path) -> None:
 
 
 def _get_slscheevo_save_path() -> Path:
-    # Get save directory for credentials
     save_dir = get_base_path() / "SLScheevo"
 
-    # Create directory tree
     save_dir.mkdir(parents=True, exist_ok=True)
 
-    # Ensure template file exists
     _ensure_template_file(save_dir)
 
     logger.info(f"SLScheevo save directory: {save_dir}")
@@ -479,13 +449,10 @@ def is_running_in_pyinstaller() -> bool:
 
 def check_venv(path: str | Path) -> Path | None:
     """Check if a path is a valid virtual environment."""
-    # Convert to absolute path immediately
     venv_path = Path(path).resolve()
 
     if venv_path.exists() and venv_path.is_dir():
-        # Check for standard venv markers
         has_cfg = (venv_path / "pyvenv.cfg").exists()
-        # Check for the actual python binary
         has_bin = (venv_path / "bin" / "python").exists() or (
             venv_path / "Scripts" / "python.exe"
         ).exists()
@@ -498,8 +465,6 @@ def check_venv(path: str | Path) -> Path | None:
 
 def get_venv_path() -> Path | None:
     """Get absolute path to venv Python."""
-    # Return None if running from PyInstaller temp directory
-    # The venv won't be accessible from the MEIPASS temp folder
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         logger.debug(
             "Running from PyInstaller - skipping venv lookup "
@@ -509,15 +474,12 @@ def get_venv_path() -> Path | None:
 
     venv_dir = None
 
-    # 1. Check AppImage environment (Highest priority for your use case)
     app_dir = os.environ.get("APPDIR")
     if app_dir:
-        # Should be at {APPDIR}/bin/.venv
         venv_dir = check_venv(Path(app_dir) / "bin" / ".venv")
         if venv_dir:
             return venv_dir
 
-    # 2. Check relative to this script file (Absolute traversal)
     current_file_dir = Path(__file__).resolve().parent
     for _ in range(4):
         venv_dir = check_venv(current_file_dir / ".venv")
@@ -527,7 +489,6 @@ def get_venv_path() -> Path | None:
             break
         current_file_dir = current_file_dir.parent
 
-    # 3. Final Fallback: CWD (Forced to absolute)
     if not venv_dir:
         venv_dir = check_venv(Path.cwd() / ".venv")
 
@@ -544,7 +505,6 @@ def get_venv_python() -> str | None:
     venv_path = get_venv_path()
 
     if venv_path:
-        # Return Python from venv
         if sys.platform == "win32":
             python_exe = venv_path / "Scripts" / "python.exe"
         else:
@@ -640,7 +600,6 @@ def create_slider_setting(
         slider.setValue(current_value)
         value_label.setText(f"{current_value}%")
 
-        # Connect value change to update label
         def update_label(value):
             value_label.setText(f"{value}%")
             if hasattr(parent_widget, f"on_{setting_key}_changed"):
@@ -676,7 +635,6 @@ class CheckboxSetting(QWidget):
         self._layout.setContentsMargins(0, 0, 0, 0)
         self.checkbox = QCheckBox(text)
 
-        # Initialize checked state from settings when parent_widget provided
         if parent_widget and hasattr(parent_widget, "settings"):
             current_value = parent_widget.settings.value(
                 setting_key, default_value, type=bool
@@ -684,13 +642,10 @@ class CheckboxSetting(QWidget):
             self.checkbox.setChecked(current_value)
 
         if tooltip:
-            # Use tooltip both as hover tooltip and as visible explanatory label
             self.checkbox.setToolTip(tooltip)
             self.explanation_label = QLabel(tooltip)
             self.explanation_label.setStyleSheet("color: #888888; font-size: 11px;")
             self.explanation_label.setWordWrap(True)
-            # Add checkbox and then an indented explanation label using
-            # an inner HBoxLayout
             self._layout.addWidget(self.checkbox)
             ex_layout = QHBoxLayout()
             ex_layout.setContentsMargins(0, 0, 0, 0)
@@ -801,7 +756,6 @@ def create_font_setting(
     font_button = QPushButton("Choose Font")
 
     if parent_widget and hasattr(parent_widget, "settings"):
-        # Load current font settings
         current_font = QFont()
         current_font.setFamily(parent_widget.settings.value("font", "TrixieCyrG-Plain"))
         current_font.setPointSize(
@@ -820,7 +774,6 @@ def create_font_setting(
         font_button.setFont(current_font)
         parent_widget.current_font = current_font
 
-        # Update button text to show current font
         def update_font_text():
             font = parent_widget.current_font
             font_text = f"{font.family()} {font.pointSize()}pt"

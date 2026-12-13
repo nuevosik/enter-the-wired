@@ -30,7 +30,6 @@ class SteamlessIntegration(QObject):
         self._current_process = None
         self._process_mutex = QMutex()
 
-        # Check for dotnet availability and get full path
         self.dotnet_path = get_dotnet_path()
         self.dotnet_available = self.dotnet_path is not None
 
@@ -47,7 +46,6 @@ class SteamlessIntegration(QObject):
             exe_files = []
             game_name = os.path.basename(game_directory.rstrip("/"))
 
-            # Walk through all subdirectories
             logger.debug(f"Searching for executables in: {game_directory}")
             all_files_found = []
 
@@ -65,17 +63,14 @@ class SteamlessIntegration(QObject):
                                     file_path = os.path.join(root, file)
                                     logger.debug(f"Found executable: {file_path}")
 
-                                    # Skip system/uninstaller files
                                     if self._should_skip_exe(file, file_path):
                                         logger.info(
                                             f"Skipping executable (system/utility): {file}"
                                         )
                                         continue
 
-                                    # Get file size for priority calculation and size check
                                     try:
                                         file_size = os.path.getsize(file_path)
-                                        # Additional check: ensure the file is not a broken symlink
                                         if file_size == 0 and os.path.islink(file_path):
                                             logger.warning(
                                                 f"Skipping broken symlink: {file_path}"
@@ -85,11 +80,9 @@ class SteamlessIntegration(QObject):
                                         logger.warning(
                                             f"Cannot access file {file_path}: {e}"
                                         )
-                                        # Skip files we can't read (permissions, broken symlinks, etc.)
                                         continue
 
-                                    # Skip very small files (likely utilities)
-                                    if file_size < 100 * 1024:  # < 100KB
+                                    if file_size < 100 * 1024:
                                         logger.info(
                                             f"Skipping executable (too small, likely utility): {file} ({file_size} bytes)"
                                         )
@@ -123,7 +116,6 @@ class SteamlessIntegration(QObject):
                 )
                 return []
 
-            # Log summary of what was found
             exe_count = len([f for f in all_files_found if f.lower().endswith(".exe")])
             logger.debug(
                 f"Directory scan complete. Total files: {len(all_files_found)}, EXE files: {exe_count}, After filtering: {len(exe_files)}"
@@ -144,9 +136,8 @@ class SteamlessIntegration(QObject):
                                     f"Filtered EXE: {os.path.join(root, file)}"
                                 )
                 except OSError:
-                    pass  # Don't crash on logging errors
+                    pass
 
-            # Sort by priority (higher first)
             exe_files.sort(key=lambda x: x["priority"], reverse=True)
 
             if len(exe_files) == 0:
@@ -160,7 +151,7 @@ class SteamlessIntegration(QObject):
                         f"  - {exe['name']} ({exe['size']} bytes, priority: {exe['priority']})"
                     )
 
-            return exe_files  # Return full dictionaries with path, name, size, priority
+            return exe_files
 
         except Exception as e:
             logger.error(f"Critical error in find_game_executables: {e}", exc_info=True)
@@ -171,21 +162,21 @@ class SteamlessIntegration(QObject):
         """Check if an executable should be skipped based on name patterns."""
         try:
             skip_patterns = [
-                r"^unins.*\.exe$",  # uninstallers
-                r"^setup.*\.exe$",  # installers
-                r"^config.*\.exe$",  # configuration tools
-                r"^launcher.*\.exe$",  # launchers (usually not the main game)
-                r"^updater.*\.exe$",  # updaters
-                r"^patch.*\.exe$",  # patches
-                r"^redist.*\.exe$",  # redistributables
-                r"^vcredist.*\.exe$",  # Visual C++ redistributables
-                r"^dxsetup.*\.exe$",  # DirectX setup
-                r"^physx.*\.exe$",  # PhysX installers
-                r".*crash.*\.exe$",  # crash handlers
-                r".*handler.*\.exe$",  # handlers
-                r"^unity.*\.exe$",  # Unity crash handlers and utilities
-                r".*unity.*\.exe$",  # Unity-related utilities
-                r".*\.original\.exe$",  # Steamless backup files
+                r"^unins.*\.exe$",
+                r"^setup.*\.exe$",
+                r"^config.*\.exe$",
+                r"^launcher.*\.exe$",
+                r"^updater.*\.exe$",
+                r"^patch.*\.exe$",
+                r"^redist.*\.exe$",
+                r"^vcredist.*\.exe$",
+                r"^dxsetup.*\.exe$",
+                r"^physx.*\.exe$",
+                r".*crash.*\.exe$",
+                r".*handler.*\.exe$",
+                r"^unity.*\.exe$",
+                r".*unity.*\.exe$",
+                r".*\.original\.exe$",
             ]
 
             filename_lower = filename.lower()
@@ -193,27 +184,21 @@ class SteamlessIntegration(QObject):
                 if re.match(pattern, filename_lower):
                     return True
 
-            # Skip very small files (likely utilities) - but allow main game executables
             try:
-                # Use full path if available, otherwise assume it's a relative path
                 path_to_check = file_path if file_path else filename
                 file_size = os.path.getsize(path_to_check)
-                # Only skip if smaller than 100KB AND not matching game name patterns
-                if file_size < 100 * 1024:  # < 100KB
+                if file_size < 100 * 1024:
                     return True
             except OSError:
-                # Only skip if we can't get the file size AND it's not a likely main executable
-                # Main game executables should exist, so this might be a broken symlink
                 if file_path is None:
                     return True
-                # If we have a full path but can't read it, log but don't skip (might be permission issue)
                 logger.debug(f"Cannot read file size for {filename}, but not skipping")
                 return False
 
             return False
         except Exception as e:
             logger.warning(f"Error in _should_skip_exe for {filename}: {e}")
-            return False  # Don't skip on error - let it be processed
+            return False
 
     @staticmethod
     def _calculate_exe_priority(filename: str, game_name: str, file_size: int) -> int:
@@ -224,7 +209,6 @@ class SteamlessIntegration(QObject):
 
             priority = 0
 
-            # High priority: exact match with game name (remove spaces and special chars)
             game_name_clean = "".join(c for c in game_name_lower if c.isalnum())
             game_name_with_spaces = game_name_lower.replace(" ", "")
 
@@ -233,48 +217,43 @@ class SteamlessIntegration(QObject):
             elif filename_lower.startswith(game_name_with_spaces):
                 priority += 90
             elif game_name_clean in filename_lower:
-                priority += 80  # Partial match still gets good priority
+                priority += 80
             elif game_name_with_spaces in filename_lower:
                 priority += 70
 
-            # Medium priority: common main executable names
             main_exe_patterns = ["game.exe", "main.exe", "play.exe", "start.exe"]
             if filename_lower in main_exe_patterns:
                 priority += 50
 
-            # Bonus for larger files (likely the main game)
-            if file_size > 50 * 1024 * 1024:  # > 50MB
+            if file_size > 50 * 1024 * 1024:
                 priority += 30
-            elif file_size > 10 * 1024 * 1024:  # > 10MB
+            elif file_size > 10 * 1024 * 1024:
                 priority += 20
-            elif file_size > 5 * 1024 * 1024:  # > 5MB
+            elif file_size > 5 * 1024 * 1024:
                 priority += 10
 
-            # Penalty for common non-game executables
             if any(
                 word in filename_lower
                 for word in ["editor", "tool", "config", "settings"]
             ):
                 priority -= 20
 
-            # High penalty for crash handlers and utilities
             if any(
                 word in filename_lower
                 for word in ["crash", "handler", "debug", "unitycrash"]
             ):
                 priority -= 50
 
-            # Very high penalty for Unity system files (extra safety)
             if any(
                 word in filename_lower
                 for word in ["unityplayer", "unity crash", "crash handler"]
             ):
-                priority -= 100  # Effectively exclude these files
+                priority -= 100
 
             return max(0, priority)
         except Exception as e:
             logger.warning(f"Error calculating priority for {filename}: {e}")
-            return 0  # Return lowest priority on error
+            return 0
 
     def process_game_with_steamless(self, game_directory: str) -> bool:
         """
@@ -297,17 +276,14 @@ class SteamlessIntegration(QObject):
                 self.error.emit(f"Steamless.CLI.dll not found: {steamless_dll}")
                 return False
 
-            # Validate game_directory is actually a directory
             if not os.path.isdir(game_directory):
                 self.error.emit(f"Game path is not a directory: {game_directory}")
                 return False
 
-            # Ensure game_directory is an absolute path
             if not os.path.isabs(game_directory):
                 game_directory = os.path.abspath(game_directory)
                 logger.debug(f"Converted to absolute path: {game_directory}")
 
-            # Check if directory is readable
             if not os.access(game_directory, os.R_OK):
                 self.error.emit(f"Game directory is not readable: {game_directory}")
                 return False
@@ -319,19 +295,15 @@ class SteamlessIntegration(QObject):
                 self.error.emit("No suitable game executables found.")
                 return False
 
-            # Process ALL executables - no limit
             self.progress.emit(f"Found {len(exe_files)} executable(s) to evaluate")
 
-            # Log all candidates for user transparency
-            for i, exe_info in enumerate(exe_files[:5]):  # Show top 5 candidates
+            for i, exe_info in enumerate(exe_files[:5]):
                 self.progress.emit(
                     f"  Candidate {i + 1}: {exe_info['name']} (priority: {exe_info['priority']}, size: {exe_info['size']:,} bytes)"
                 )
 
-            # Track results for all executables
             success_count = 0
 
-            # Process all executables without stopping on first success
             for i, exe_info in enumerate(exe_files):
                 target_exe = exe_info["path"]
                 exe_name = exe_info["name"]
@@ -345,7 +317,6 @@ class SteamlessIntegration(QObject):
                     self.progress.emit(f"Successfully processed: {exe_name}")
                     success_count += 1
 
-            # Final summary
             if success_count > 0:
                 self.progress.emit(
                     f"Steamless completed: {success_count}/{len(exe_files)} executables processed successfully"
@@ -367,10 +338,8 @@ class SteamlessIntegration(QObject):
         try:
             steamless_dll = os.path.join(self.steamless_path, "Steamless.CLI.dll")
 
-            # Use native path directly
             target_path = exe_path
 
-            # Prepare command for dotnet
             dotnet_cmd = self.dotnet_path or (
                 "dotnet.exe" if self.is_windows else "dotnet"
             )
@@ -382,15 +351,12 @@ class SteamlessIntegration(QObject):
                 "--quiet",
                 "--realign",
             ]
-            # Only add --recalcchecksum on Windows (imagehlp.dll is Windows-only)
             if self.is_windows:
                 cmd.append("--recalcchecksum")
 
             self.progress.emit(f"Running Steamless: {' '.join(cmd)}")
 
-            # Run Steamless CLI
             if self.is_windows:
-                # Windows: just run directly
                 creationflags = (
                     subprocess.CREATE_NO_WINDOW
                     if hasattr(subprocess, "CREATE_NO_WINDOW")
@@ -407,8 +373,6 @@ class SteamlessIntegration(QObject):
                     creationflags=creationflags,
                 )
             else:
-                # Linux: run with dotnet
-                # Set DOTNET_ROOT if using ~/.dotnet
                 env = None
                 if self.dotnet_path and self.dotnet_path.startswith(
                     os.path.expanduser("~")
@@ -427,12 +391,10 @@ class SteamlessIntegration(QObject):
                     env=env,
                 )
 
-            # Store process for cleanup
             self._process_mutex.lock()
             self._current_process = process
             self._process_mutex.unlock()
 
-            # Monitor output
             output_lines = []
 
             logger.debug(
@@ -464,7 +426,6 @@ class SteamlessIntegration(QObject):
 
             process.wait()
 
-            # Log output summary
             if output_lines:
                 logger.debug(
                     f"Steamless output ({len(output_lines)} lines): {output_lines[:3]}..."
@@ -475,10 +436,6 @@ class SteamlessIntegration(QObject):
                 )
                 self.progress.emit("Warning: No output captured from Steamless")
 
-            # Check exit codes
-            # 0 = success, DRM removed
-            # 1 = no Steam DRM (not an error, try next executable)
-            # >1 = error
             if process.returncode == 1:
                 self.progress.emit(
                     "No Steam DRM detected in executable, trying next..."
@@ -490,7 +447,6 @@ class SteamlessIntegration(QObject):
                 )
                 return False
 
-            # Exit code 0 - Steamless handles file operations internally
             self.finished.emit(True)
             return True
 
@@ -499,7 +455,6 @@ class SteamlessIntegration(QObject):
             self.error.emit(f"Error running Steamless: {str(e)}")
             return False
         finally:
-            # Clean up process reference
             self._process_mutex.lock()
             self._current_process = None
             self._process_mutex.unlock()
@@ -515,7 +470,6 @@ class SteamlessIntegration(QObject):
             if process and process.poll() is None:
                 logger.info("Terminating running Steamless process...")
                 try:
-                    # CRITICAL: Close stdout first to unblock any readline() calls
                     if process.stdout:
                         try:
                             process.stdout.close()
@@ -561,9 +515,8 @@ class SteamlessTask(QThread):
         self._is_running = True
         self._thread_completed = False
         self._game_directory = None
-        self._target_exe = None  # Optional: specific exe to process
+        self._target_exe = None
 
-        # Steamless configuration
         self.steamless_path = self._get_steamless_path()
         self.steamless_integration = None
         self._integration_mutex = QMutex()
@@ -578,14 +531,12 @@ class SteamlessTask(QThread):
 
     def _setup_steamless_integration(self):
         """Initialize Steamless integration and check prerequisites"""
-        # Check if Steamless directory exists
         if not self.steamless_path.exists():
             error_msg = f"Steamless directory not found at {self.steamless_path}"
             self.progress.emit(error_msg)
             self.error.emit((Exception, error_msg, ""))
             return False
 
-        # Check if Steamless.CLI.dll exists
         steamless_dll = self.steamless_path / "Steamless.CLI.dll"
         if not steamless_dll.exists():
             error_msg = f"Steamless.CLI.dll not found at {steamless_dll}"
@@ -593,7 +544,6 @@ class SteamlessTask(QThread):
             self.error.emit((Exception, error_msg, ""))
             return False
 
-        # Check and ensure dotnet availability (will attempt auto-install if missing)
         self.progress.emit("Checking .NET 9 runtime availability...")
         self.dotnet_available = ensure_dotnet_availability()
 
@@ -621,7 +571,6 @@ class SteamlessTask(QThread):
     def set_target_exe(self, exe_path: str):
         """Set a specific exe file to process (instead of scanning directory)"""
         self._target_exe = exe_path
-        # Extract directory from exe path for prerequisite checks
         self._game_directory = os.path.dirname(exe_path)
 
     def run(self):
@@ -643,7 +592,6 @@ class SteamlessTask(QThread):
             )
 
             try:
-                # Check if directory exists
                 if not os.path.exists(self._game_directory):
                     error_msg = f"Game directory not found: {self._game_directory}"
                     self.progress.emit(error_msg)
@@ -653,14 +601,12 @@ class SteamlessTask(QThread):
                     self._thread_completed = True
                     return
 
-                # Check prerequisites (dotnet, Steamless files)
                 if not self._setup_steamless_integration():
                     self.result.emit(success)
                     self.completed.emit()
                     self._thread_completed = True
                     return
 
-                # Create SteamlessIntegration instance
                 self._integration_mutex.lock()
                 try:
                     self.steamless_integration = SteamlessIntegration(
@@ -676,13 +622,11 @@ class SteamlessTask(QThread):
                 finally:
                     self._integration_mutex.unlock()
 
-                # Process the game with Steamless
                 logger.info(
                     f"Processing game directory with Steamless: {self._game_directory}"
                 )
 
                 if self._target_exe:
-                    # Process only the specific exe
                     logger.info(f"Processing specific executable: {self._target_exe}")
                     self.progress.emit(
                         f"Processing: {os.path.basename(self._target_exe)}"
@@ -691,7 +635,6 @@ class SteamlessTask(QThread):
                         self._target_exe
                     )
                 else:
-                    # Scan directory for all executables
                     success = self.steamless_integration.process_game_with_steamless(
                         self._game_directory
                     )

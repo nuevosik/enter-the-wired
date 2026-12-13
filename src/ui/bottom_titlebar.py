@@ -61,7 +61,6 @@ class BottomTitleBar(QFrame):
         self.navi_movie: Optional[QMovie] = None
         self.title_label: Optional[QLabel] = None
 
-        # Buttons
         self.status_button: Optional[QPushButton] = None
         self.search_button: Optional[QPushButton] = None
         self.game_library_button: Optional[QPushButton] = None
@@ -399,7 +398,6 @@ class BottomTitleBar(QFrame):
             event.accept()
             return
 
-        # Check if we're not on a resize handle (border area)
         border_width = 6
         pos = event.pos()
         width = self.width()

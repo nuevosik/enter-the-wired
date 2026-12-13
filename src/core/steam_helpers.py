@@ -46,7 +46,6 @@ def _find_steam_linux():
             home_dir, ".var", "app", "com.valvesoftware.Steam", "data", "Steam"
         ),
     ]
-    # os.path.join(home_dir, "snap", "steam", "common", ".steam", "steam"),
 
     for path in potential_paths:
         if os.path.isdir(os.path.join(path, "steamapps")):
@@ -177,11 +176,9 @@ def start_steam():
             return "SUCCESS"
 
         elif sys.platform == "linux":
-            # For Linux, we now need to handle SLSsteam.so AND library-inject.so
             slssteam_path = _slssteam_so_path_cache
             library_inject_path = _library_inject_so_path_cache
 
-            # Try default locations if not cached
             if not slssteam_path:
                 default_slssteam_paths = [
                     "/usr/lib32/libSLSsteam.so",
@@ -210,16 +207,13 @@ def start_steam():
                         logger.info(f"Found library-inject.so at: {path}")
                         break
 
-            # If we have both libraries, start with them
             if slssteam_path and library_inject_path:
                 if os.path.exists(slssteam_path) and os.path.exists(
                     library_inject_path
                 ):
-                    # Start Steam with both libraries
                     success = start_steam_with_slssteam(
                         slssteam_path, library_inject_path
                     )
-                    # Only clear caches if successful
                     if success == "SUCCESS":
                         _slssteam_so_path_cache = None
                         _library_inject_so_path_cache = None
@@ -228,7 +222,6 @@ def start_steam():
                     logger.warning("Cached library paths no longer exist")
                     return "NEEDS_USER_PATH"
             else:
-                # Missing one or both libraries
                 missing = []
                 if not slssteam_path:
                     missing.append("SLSsteam.so")
@@ -252,7 +245,6 @@ def start_steam_with_slssteam(slssteam_path=None, library_inject_path=None):
         logger.error("start_steam_with_slssteam is only supported on Linux")
         return "FAILED"
 
-    # Validate paths
     if not slssteam_path or not os.path.exists(slssteam_path):
         logger.error(f"SLSsteam.so path is invalid or does not exist: {slssteam_path}")
         return "NEEDS_USER_PATH"
@@ -290,7 +282,6 @@ def get_greenluma_dir():
 def run_dll_injector(steam_path):
     if sys.platform != "win32":
         return False
-    # Payload dir first: the injector config (Dll/Exe) is written next to it
     for directory in (get_greenluma_dir(), steam_path):
         if not directory:
             continue
@@ -327,30 +318,21 @@ def get_library_index(library_path: str, steam_path: str | None = None) -> int:
         with open(vdf_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        # Parse each library entry - format is like:
-        # "1"
-        # {
-        #     "path"  "path/to/library"
-        #     ...
-        # }
         lines = content.split("\n")
         current_index = None
 
         for line in lines:
-            # Match numeric indices like "0", "1", "2"
             index_match = re.match(r'^\s*"(\d+)"\s*$', line)
             if index_match:
                 current_index = int(index_match.group(1))
                 continue
 
-            # Match path line
             path_match = re.match(r'^\s*"path"\s*"([^"]+)"', line)
             if path_match and current_index is not None:
                 path = path_match.group(1).replace("\\\\", "\\")
                 if os.path.realpath(path) == os.path.realpath(library_path):
                     return current_index
 
-        # Default to 0 if not found (main library)
         return 0
     except (OSError, ValueError) as e:
         logger.error(f"Failed to get library index: {e}")
@@ -371,7 +353,6 @@ def slssteam_api_send(command: str) -> bool:
         logger.info(f"SLSsteam API command sent: {command}")
         return True
     except OSError:
-        # Silently fail - API may not be available
         return False
 
 
@@ -394,7 +375,6 @@ def fix_greenluma_offline_mode():
     if not is_greenluma_wrapper_mode_enabled():
         return
 
-    # Check if config management is enabled
     if not settings.value("sls_config_management", True, type=bool):
         return
 

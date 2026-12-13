@@ -151,11 +151,9 @@ class DepotSelectionDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, depot_id)
             item.setCheckState(Qt.CheckState.Unchecked)
 
-            # Removes ItemIsUserCheckable flag to disable internal checkbox handling, handled manually in self.on_depot_item_clicked
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
             self.list_widget.addItem(item)
 
-        # Makes list widget update stylesheets for the items
         QApplication.processEvents()
 
         content_widget.addWidget(self.list_widget)
@@ -245,7 +243,6 @@ class DepotSelectionDialog(QDialog):
             pixmap.loadFromData(image_data)
             self._apply_header_pixmap(pixmap)
         else:
-            # Image fetch failed (404), try to get the correct URL from Steam API
             logger.debug("Image fetch failed, attempting to refresh from API")
             self._trigger_header_refresh()
 
@@ -261,13 +258,11 @@ class DepotSelectionDialog(QDialog):
         logger.debug(f"Fetching header URL from Steam API for appid {app_id}")
 
         try:
-            # Fetch the correct URL from Steam API (synchronous but fast)
             api_url = ImageFetcher.fetch_header_from_web_api(app_id)
 
             if api_url:
                 logger.info(f"Got header URL from API for appid {app_id}: {api_url}")
 
-                # Update database with fresh URL
                 try:
                     from managers.db_manager import DatabaseManager
 
@@ -276,7 +271,6 @@ class DepotSelectionDialog(QDialog):
                 except Exception as e:
                     logger.debug(f"Could not update DB: {e}")
 
-                # Re-fetch the image with the correct URL
                 self.retry_fetcher = ImageFetcher(api_url)
                 self.retry_fetcher.finished.connect(self._on_retry_image_fetched)
                 self.retry_fetcher.finished.connect(self._cleanup_retry_fetcher)
@@ -299,7 +293,6 @@ class DepotSelectionDialog(QDialog):
             self._show_no_image()
 
     def _apply_header_pixmap(self, pixmap: QPixmap) -> None:
-        # Scale to full dialog width (485px), height auto (Steam header is ~2.14:1 ratio = ~227px height)
         scaled = pixmap.scaledToWidth(
             self.width(), Qt.TransformationMode.SmoothTransformation
         )

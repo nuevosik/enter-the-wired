@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 from typing import Optional, Dict, Any, Union
 
-# Handle optional compression dependency
 try:
     import zstandard as zstd
 except ImportError:
@@ -18,7 +17,6 @@ from utils.paths import Paths
 
 logger = logging.getLogger(__name__)
 
-# 14 Days in seconds
 EXPIRATION_SECONDS = 1_209_600
 
 
@@ -135,7 +133,6 @@ class DatabaseManager:
 
         try:
             with self._conn_lock:
-                # Ensure safe type for DB query
                 safe_appid = str(appid).strip()
 
                 cur = self.conn.cursor()
@@ -212,7 +209,6 @@ class DatabaseManager:
         if not blob:
             return {}
         try:
-            # Guard with lock; zstd contexts are not thread-safe.
             with self._conn_lock:
                 decompressed = self.dctx.decompress(blob)
                 return json.loads(decompressed)

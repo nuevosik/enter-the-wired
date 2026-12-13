@@ -36,7 +36,6 @@ class ApplicationShortcutsTask(QObject):
     def run(self, appid, game_name):
         """Run the application shortcuts creation task"""
         try:
-            # Only available on Linux with SLSsteam mode enabled
             if sys.platform != "linux":
                 logger.error("Application shortcuts are only supported on Linux")
                 self.error.emit("Application shortcuts are only supported on Linux")
@@ -60,7 +59,6 @@ class ApplicationShortcutsTask(QObject):
             )
             self.progress_percentage.emit(10)
 
-            # Get game info from Steam Grid DB
             game_data = self._get_game_data(appid)
             if not game_data:
                 logger.error(f"Could not find game data for AppID {appid}")
@@ -72,7 +70,6 @@ class ApplicationShortcutsTask(QObject):
 
             self.progress_percentage.emit(30)
 
-            # Download and process icon
             icon_url = self._get_icon_url(game_data["id"])
             if not icon_url:
                 logger.error(f"Could not find icon for game {game_name}")
@@ -84,7 +81,6 @@ class ApplicationShortcutsTask(QObject):
 
             self.progress_percentage.emit(50)
 
-            # Download and save icons in multiple sizes
             self._save_icons(icon_url, appid)
 
             if not self._is_running:
@@ -92,7 +88,6 @@ class ApplicationShortcutsTask(QObject):
 
             self.progress_percentage.emit(80)
 
-            # Create desktop entry
             self._create_desktop_entry(appid, game_data["name"])
 
             self.progress_percentage.emit(100)
@@ -149,14 +144,12 @@ class ApplicationShortcutsTask(QObject):
     def _save_icons(self, icon_url, appid):
         """Download and save icons in multiple sizes"""
         try:
-            # Download image
             response = requests.get(icon_url, timeout=10)
             response.raise_for_status()
 
             img_data = response.content
             img = Image.open(BytesIO(img_data)).convert("RGBA")
 
-            # Icon sizes
             icon_sizes = [16, 24, 32, 48, 64, 96, 128, 256]
             icon_name = f"steam_icon_{appid}.png"
             icon_base = Path.home() / ".local" / "share" / "icons" / "hicolor"
@@ -184,7 +177,6 @@ class ApplicationShortcutsTask(QObject):
             desktop_dir = Path.home() / ".local" / "share" / "applications"
             desktop_dir.mkdir(parents=True, exist_ok=True)
 
-            # Clean up the desktop name
             desktop_name = sgdb_name.replace("/", "").replace("\0", "").strip()
             desktop_file = f"{desktop_name}.desktop"
             desktop_path = desktop_dir / desktop_file
