@@ -35,6 +35,7 @@ from managers.task_manager import TaskManager
 from managers.ui_state_manager import UIStateManager
 from ui.bottom_titlebar import BottomTitleBar
 from ui.dialogs.credits import CreditsDialog
+from ui.dialogs.online_guide import OnlineGuideDialog
 from ui.dialogs.fetchmanifest import FetchManifestDialog
 from ui.dialogs.gamelibrary import GameLibraryDialog
 from ui.dialogs.lain import LainMinigameDialog
@@ -493,6 +494,10 @@ class MainWindow(QMainWindow):
 
     def open_credits_dialog(self) -> None:
         dialog = CreditsDialog(self)
+        dialog.exec()
+
+    def open_online_guide_dialog(self) -> None:
+        dialog = OnlineGuideDialog(self)
         dialog.exec()
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:

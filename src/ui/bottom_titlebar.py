@@ -39,7 +39,7 @@ class ClickableLabel(QLabel):
     ):
         super().__init__(text, parent)
         self.callback = callback
-        self.setStyleSheet("cursor: pointer;")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if self.callback:
@@ -108,6 +108,15 @@ class BottomTitleBar(QFrame):
         version_label.setStyleSheet("color: #888888;")
         version_label.setToolTip("View credits")
         layout.addWidget(version_label, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        online_label = ClickableLabel(
+            "Como jogo Online?",
+            self.parent_window,
+            getattr(self.parent_window, "open_online_guide_dialog", None),
+        )
+        online_label.setStyleSheet("color: #888888;")
+        online_label.setToolTip("Online play guide")
+        layout.addWidget(online_label, alignment=Qt.AlignmentFlag.AlignLeft)
 
         widget.setMinimumSize(widget.sizeHint())
         widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)

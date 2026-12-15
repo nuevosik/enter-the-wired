@@ -11,12 +11,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from PyQt6.QtCore import QEventLoop, QTimer
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QLabel
 
 from core import steam_helpers
 from core.appinfo_editor import AppInfoEditor
 from core.tasks import download_depots_task as ddt
 from core.tasks.process_zip_task import ProcessZipTask
+from ui.dialogs.online_guide import OnlineGuideDialog
 from utils.steam_manifest import build_acf_content
 from utils.task_runner import TaskRunner
 
@@ -125,6 +126,25 @@ class GreenLumaTest(unittest.TestCase):
             steam_helpers.write_greenluma_applist_ini(app_list, "444")
             ini = ini_path.read_text(encoding="utf-8")
             self.assertIn("90 = 444", ini)
+
+
+class OnlineGuideDialogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_online_guide_contains_links_and_warning(self):
+        dialog = OnlineGuideDialog()
+        labels = dialog.findChildren(QLabel)
+        text = "\n".join(label.text() for label in labels)
+        self.assertIn("Steamworks", text)
+        self.assertIn("launchers externos", text)
+        self.assertIn("SLSonline", text)
+        self.assertIn("Unsteam", text)
+        self.assertIn("Online Fix", text)
+        self.assertIn("https://www.youtube.com/watch?v=b2kVDJS0JU4", text)
+        self.assertIn("https://github.com/ZzEdovec/onlinefix-linux", text)
+        dialog.deleteLater()
 
 
 class PyQtTaskTests(unittest.TestCase):
