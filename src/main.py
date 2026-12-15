@@ -8,6 +8,7 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QTimer, QMetaObject, Qt, Q_ARG
 from ui.main_window import MainWindow
+from ui.dialogs.steam_repair import MillenniumRepairDialog
 from ui.theme import update_appearance
 from managers.cli_manager import run_cli_mode, open_cli_terminal
 from utils.logger import setup_logging
@@ -18,7 +19,10 @@ from utils.yaml_config_manager import (
     get_user_config_path,
 )
 from utils.version import app_version
-from core.steam_helpers import fix_greenluma_offline_mode
+from core.steam_helpers import (
+    find_millennium_installation,
+    fix_greenluma_offline_mode,
+)
 from core.morrenus_api import download_manifest
 from utils.helpers import create_font_from_settings
 
@@ -188,6 +192,17 @@ def main():
         main_win = MainWindow()
         main_win.show()
         logger.info("Main window displayed successfully.")
+
+        if sys.platform == "linux":
+            millennium_paths = find_millennium_installation()
+            if millennium_paths:
+                logger.warning(
+                    f"Millennium leftovers detected (Steam may not open): {millennium_paths}"
+                )
+                QTimer.singleShot(
+                    0,
+                    lambda: MillenniumRepairDialog(main_win, millennium_paths).exec(),
+                )
 
         if command_line_zips or command_line_appid:
 

@@ -11,13 +11,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from PyQt6.QtCore import QEventLoop, QTimer
-from PyQt6.QtWidgets import QApplication, QLabel
+from PyQt6.QtWidgets import QApplication, QLabel, QPlainTextEdit
 
 from core import steam_helpers
 from core.appinfo_editor import AppInfoEditor
 from core.tasks import download_depots_task as ddt
 from core.tasks.process_zip_task import ProcessZipTask
 from ui.dialogs.online_guide import OnlineGuideDialog
+from ui.dialogs.steam_repair import MillenniumRepairDialog
 from utils.steam_manifest import build_acf_content
 from utils.task_runner import TaskRunner
 
@@ -126,6 +127,42 @@ class GreenLumaTest(unittest.TestCase):
             steam_helpers.write_greenluma_applist_ini(app_list, "444")
             ini = ini_path.read_text(encoding="utf-8")
             self.assertIn("90 = 444", ini)
+
+
+class MillenniumRepairTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_detection_is_linux_only_and_finds_known_paths(self):
+        with mock.patch.object(steam_helpers.sys, "platform", "win32"):
+            self.assertEqual(steam_helpers.find_millennium_installation(), [])
+
+        existing = {"/usr/lib/millennium", "/usr/bin/steam.millennium.bak"}
+        env = {"XDG_CONFIG_HOME": "/cfg", "XDG_DATA_HOME": "/data"}
+        with (
+            mock.patch.object(steam_helpers.sys, "platform", "linux"),
+            mock.patch.dict(steam_helpers.os.environ, env),
+            mock.patch.object(
+                steam_helpers.os.path,
+                "exists",
+                side_effect=lambda path: path in existing,
+            ),
+        ):
+            found = steam_helpers.find_millennium_installation()
+        self.assertEqual(
+            found, ["/usr/lib/millennium", "/usr/bin/steam.millennium.bak"]
+        )
+
+    def test_dialog_contains_paths_commands_and_link(self):
+        dialog = MillenniumRepairDialog(detected_paths=["/usr/lib/millennium"])
+        texts = "\n".join(label.text() for label in dialog.findChildren(QLabel))
+        commands = [box.toPlainText() for box in dialog.findChildren(QPlainTextEdit)]
+        self.assertIn("/usr/lib/millennium", texts)
+        self.assertIn(steam_helpers.MILLENNIUM_UNINSTALL_URL, texts)
+        self.assertIn(steam_helpers.MILLENNIUM_UNINSTALL_COMMAND, commands)
+        self.assertIn(steam_helpers.MILLENNIUM_UNINSTALL_COMMAND_FISH, commands)
+        dialog.deleteLater()
 
 
 class OnlineGuideDialogTest(unittest.TestCase):

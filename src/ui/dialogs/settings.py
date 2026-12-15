@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
 
 from core import morrenus_api
 from ui.dialogs.custom_gifs import CustomGifsDialog
+from ui.dialogs.steam_repair import MillenniumRepairDialog
 from ui.dialogs.dialog_helpers import create_standard_buttons
 from utils.helpers import (
     create_checkbox_setting,
@@ -667,6 +668,14 @@ class SettingsDialog(QDialog):
             self.run_steamless_manually,
         )
 
+        if sys.platform == "linux":
+            SettingsDialog._add_tool_button(
+                tools_layout,
+                "Steam não abre? (Millennium)",
+                "Check for Millennium leftovers that can prevent Steam from opening.",
+                self.check_millennium_issue,
+            )
+
         self.download_slssteam_button = QPushButton("Open SLSsteam installer")
         self.download_slssteam_button.setToolTip(
             "Open the recommended SLSsteam installer page (GitHub)."
@@ -1030,6 +1039,9 @@ class SettingsDialog(QDialog):
         if self.main_window and hasattr(self.main_window, "audio_manager"):
             self.main_window.audio_manager.apply_audio_settings()
         super().reject()
+
+    def check_millennium_issue(self):
+        MillenniumRepairDialog(self).exec()
 
     def download_slssteam(self):
         """Open external recommended SLSsteam installer page instead of installing."""

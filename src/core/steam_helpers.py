@@ -14,6 +14,36 @@ logger = logging.getLogger(__name__)
 
 _sharedconfig_suffix = os.path.join("7", "remote", "sharedconfig.vdf")
 
+MILLENNIUM_UNINSTALL_URL = (
+    "https://docs.steambrew.app/users/parting-ways/uninstall"
+)
+MILLENNIUM_UNINSTALL_COMMAND = (
+    "sudo rm -rf /usr/lib/millennium /usr/share/millennium "
+    '"${XDG_CONFIG_HOME:-$HOME/.config}/millennium" '
+    '"${XDG_DATA_HOME:-$HOME/.local/share}/millennium"\n'
+    "sudo mv /usr/bin/steam.millennium.bak /usr/bin/steam"
+)
+MILLENNIUM_UNINSTALL_COMMAND_FISH = (
+    "sudo rm -rf /usr/lib/millennium /usr/share/millennium\n"
+    "sudo mv /usr/bin/steam.millennium.bak /usr/bin/steam"
+)
+
+
+def find_millennium_installation():
+    """Return Millennium leftovers that can prevent Steam from opening on Linux."""
+    if sys.platform != "linux":
+        return []
+    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    candidates = [
+        "/usr/lib/millennium",
+        "/usr/share/millennium",
+        os.path.join(config_home, "millennium"),
+        os.path.join(data_home, "millennium"),
+        "/usr/bin/steam.millennium.bak",
+    ]
+    return [path for path in candidates if os.path.exists(path)]
+
 
 def _atomic_write_text(path, content: str) -> None:
     """Write text through a temp file in the same directory and replace the target."""
