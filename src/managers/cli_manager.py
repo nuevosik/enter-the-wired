@@ -30,7 +30,7 @@ from utils.settings import get_settings
 from utils.task_runner import TaskRunner
 from utils.paths import Paths
 from utils.steam_manifest import get_game_directory, write_acf_file
-from utils.helpers import create_font_from_settings
+from utils.helpers import create_font_from_settings, get_work_dir
 from utils.wrapper_metadata import persist_selected_dlcs
 from utils.yaml_config_manager import (
     is_greenluma_wrapper_mode_enabled,
@@ -183,6 +183,7 @@ def run_cli_mode(
         return select_destination_path(os.path.expanduser("~"))
 
     total_zips = len(command_line_zips)
+    had_error = False
 
     for index, zip_path in enumerate(command_line_zips):
         current_job = index + 1
@@ -263,18 +264,38 @@ def run_cli_mode(
         download_task = DownloadDepotsTask()
         download_task.progress.connect(logger.info)
 
+        download_loop = QEventLoop()
+        download_failed = False
+        download_succeeded = False
+
+        def on_download_completed():
+            nonlocal download_succeeded
+            download_succeeded = True
+
+        def on_download_error(error_info):
+            nonlocal download_failed
+            download_failed = True
+            error_value = (
+                error_info[1]
+                if isinstance(error_info, tuple) and len(error_info) > 1
+                else error_info
+            )
+            logger.error(f"Download failed: {error_value}")
+
+        download_task.completed.connect(on_download_completed)
+        download_task.error.connect(on_download_error)
+
         download_task_runner = TaskRunner()
+        download_task_runner.cleanup_complete.connect(download_loop.quit)
         download_worker = download_task_runner.run(
             download_task.run, game_data, selected_depots, dest_path
         )
-
-        download_loop = QEventLoop()
-
-        def on_download_complete():
-            download_loop.quit()
-
-        download_worker.finished.connect(on_download_complete)
+        download_worker.error.connect(on_download_error)
         download_loop.exec()
+
+        if download_failed or not download_succeeded:
+            had_error = True
+            continue
 
         logger.info("\n" + "=" * 40)
         logger.info("Running post-processing...")
@@ -306,7 +327,7 @@ def run_cli_mode(
 
     logging.shutdown()
 
-    sys.exit(0)
+    sys.exit(1 if had_error else 0)
 
 
 class CLITaskManager:
@@ -454,9 +475,7 @@ class CLITaskManager:
         if not self.game_data or not self.current_dest_path:
             return
 
-        import tempfile
-
-        temp_manifest_dir = os.path.join(tempfile.gettempdir(), "mistwalker_manifests")
+        temp_manifest_dir = str(get_work_dir() / "mistwalker_manifests")
         if not os.path.exists(temp_manifest_dir):
             return
 
@@ -512,8 +531,12 @@ class CLITaskManager:
             depots_dir.mkdir(parents=True, exist_ok=True)
 
             depot_file = depots_dir / f"{appid}.depot"
+            access_token = self.game_data.get("app_token", "")
             with open(depot_file, "w") as f:
-                f.write(f"{main_depot_id}: {manifest_id}\n")
+                if access_token:
+                    f.write(f"{main_depot_id}: {manifest_id}: {access_token}\n")
+                else:
+                    f.write(f"{main_depot_id}: {manifest_id}\n")
 
             self.logger.info(f"Saved main depot info: {appid}:{manifest_id}")
         except OSError as e:
@@ -775,7 +798,8 @@ class CLITaskManager:
                             success = TaskManager._run_generate_interfaces_for_file(
                                 dest_dir,
                                 valve_path,
-                                is_64bit
+                                is_64bit,
+                                goldberg_src,
                             )
                             
                             if success:
@@ -1013,6 +1037,8 @@ class CLITaskManager:
             for dlc_id in selected_dlcs:
                 self._create_applist_file(app_list_dir, dlc_id, is_dlc=True)
 
+            steam_helpers.write_greenluma_applist_ini(app_list_dir, game_appid)
+
             source_dir = Paths.deps()
             for filename in ["NoQuestion.bin", "StealthMode.bin"]:
                 source_path = os.path.join(source_dir, filename)
@@ -1039,7 +1065,7 @@ class CLITaskManager:
     def _create_applist_file(self, app_list_dir: str, appid: str, is_dlc: bool = False):
         """Helper function to create a GreenLuma AppList file."""
         if not app_id_exists_in_applist(app_list_dir, appid):
-            next_num = find_next_applist_number(app_list_dir, self.logger)
+            next_num = find_next_applist_number(app_list_dir)
             filepath = os.path.join(app_list_dir, f"{next_num}.txt")
             with open(filepath, "w", encoding="utf-8") as f:
                 f.write(str(appid))

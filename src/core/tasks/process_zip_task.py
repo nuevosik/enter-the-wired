@@ -3,9 +3,9 @@ import re
 import os
 import sys
 import logging
-import tempfile
 
 from ui.assets import DEPOT_BLACKLIST
+from utils.helpers import get_work_dir
 from core.steam_api import get_depot_info_from_api
 from core.ini_parser import parse_depots_ini
 from utils.yaml_config_manager import (
@@ -317,9 +317,7 @@ class ProcessZipTask:
                         f"Could not determine game name from Lua or API. Fallback to {game_data['game_name']}"
                     )
 
-                manifest_dir = os.path.join(
-                    tempfile.gettempdir(), "mistwalker_manifests"
-                )
+                manifest_dir = str(get_work_dir() / "mistwalker_manifests")
                 os.makedirs(manifest_dir, exist_ok=True)
                 for name, content in manifest_files.items():
                     with open(os.path.join(manifest_dir, name), "wb") as f:

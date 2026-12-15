@@ -1,13 +1,9 @@
 import logging
 import os
-import ssl
 from pathlib import Path
 from typing import Optional, Dict, List, Union, Tuple, Any
 
 import requests
-import urllib3
-from requests.adapters import HTTPAdapter
-from urllib3.util.ssl_ import create_urllib3_context
 
 from utils.helpers import get_base_path
 from utils.settings import get_settings
@@ -27,28 +23,7 @@ API_ERROR_MESSAGES = {
 }
 
 
-class SSLAdapter(HTTPAdapter):
-    """
-    Custom HTTPAdapter that uses a more permissive SSL configuration.
-    Helps with environments that have outdated CA bundles or SSL issues.
-    """
-
-    def init_poolmanager(self, *args, **kwargs):
-        ctx = create_urllib3_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        try:
-            ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
-        except ssl.SSLError:
-            pass
-        kwargs["ssl_context"] = ctx
-        return super().init_poolmanager(*args, **kwargs)
-
-
 _session = requests.Session()
-_session.verify = False
-_session.mount("https://", SSLAdapter())
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
 def _get_headers() -> Optional[Dict[str, str]]:
@@ -176,10 +151,7 @@ def get_user_stats() -> Dict:
     Retrieves user statistics.
     """
     logger.info("Fetching user stats")
-    settings = get_settings()
-    api_key = settings.value("morrenus_api_key", "", type=str)
-
-    return _make_json_request("GET", "/user/stats", params={"api_key": api_key})
+    return _make_json_request("GET", "/user/stats")
 
 
 def check_health() -> Dict:

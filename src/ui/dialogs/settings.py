@@ -42,7 +42,6 @@ from utils.helpers import (
     get_slscheevo_save_path,
     get_venv_python,
 )
-from utils.paths import Paths
 from utils.settings import get_settings
 from utils.yaml_config_manager import is_slssteam_mode_enabled
 
@@ -211,10 +210,7 @@ class SettingsDialog(QDialog):
         self.sls_mode_checkbox = None
         self.sls_config_management_checkbox = None
         self.prompt_steam_restart_checkbox = None
-        self.block_steam_updates_checkbox = None
         self.download_slssteam_button = None
-        self.slssteam_status_label = None
-        self.slssteam_hash_warning_label = None
         self.play_etw_checkbox = None
         self.play_lall_checkbox = None
         self.play_50hz_hum_checkbox = None
@@ -680,27 +676,6 @@ class SettingsDialog(QDialog):
         tools_group.setLayout(tools_layout)
         layout.addWidget(tools_group)
 
-        if sys.platform == "win32":
-            reg_group = QGroupBox("Windows Registry")
-            reg_layout = QVBoxLayout()
-
-            SettingsDialog._add_tool_button(
-                reg_layout,
-                "Register Registry Entries",
-                "Register accela:// URL protocol and .zip context menu entries.",
-                SettingsDialog.register_registry_entries,
-            )
-
-            SettingsDialog._add_tool_button(
-                reg_layout,
-                "Remove Registry Entries",
-                "Remove accela:// URL protocol and .zip context menu entries.",
-                SettingsDialog.remove_registry_entries,
-            )
-
-            reg_group.setLayout(reg_layout)
-            layout.addWidget(reg_group)
-
         layout.addStretch()
         self.tab_widget.addTab(tab, "Tools")
 
@@ -1056,113 +1031,6 @@ class SettingsDialog(QDialog):
             self.main_window.audio_manager.apply_audio_settings()
         super().reject()
 
-    @staticmethod
-    def _is_steam_updates_blocked() -> bool:
-        """Check if steam.cfg exists."""
-        try:
-            from core.steam_helpers import find_steam_install
-
-            path = find_steam_install()
-            if not path:
-                return False
-            return os.path.exists(os.path.join(path, "steam.cfg"))
-        except ImportError:
-            return False
-
-    @staticmethod
-    def _apply_steam_updates_block(enabled: bool) -> None:
-        """Manage steam.cfg file."""
-        try:
-            from core.steam_helpers import find_steam_install
-
-            path = find_steam_install()
-            if not path:
-                logger.warning("Steam not found, skipping steam.cfg")
-                return
-
-            dest = os.path.join(path, "steam.cfg")
-            src = Paths.deps("steam.cfg")
-
-            if enabled:
-                if not src.exists():
-                    logger.error(f"Source steam.cfg missing: {src}")
-                    return
-                shutil.copy2(str(src), dest)
-                logger.info(f"Copied steam.cfg to {dest}")
-            elif os.path.exists(dest):
-                os.remove(dest)
-                logger.info(f"Removed steam.cfg from {dest}")
-
-        except (ImportError, IOError) as e:
-            logger.error(f"Failed to apply steam.cfg: {e}", exc_info=True)
-
-    def _update_slssteam_status(self) -> None:
-        """Check status update in background."""
-        from core.tasks.download_slssteam_task import DownloadSLSsteamTask
-
-        vf = get_base_path() / "SLSsteam" / "VERSION"
-        if not vf.exists():
-            self._set_label_viz("slssteam_status_label", False)
-            self._set_label_viz("slssteam_hash_warning_label", False)
-            return
-
-        self._set_label_viz("slssteam_status_label", True)
-        self._set_label_viz("slssteam_hash_warning_label", True)
-
-        import threading
-
-        def check() -> None:
-            st = DownloadSLSsteamTask.check_update_available()
-            if hasattr(self, "slssteam_status_label"):
-                self.slssteam_status_label.setText(
-                    SettingsDialog._format_status_text(st)
-                )
-            if hasattr(self, "slssteam_hash_warning_label"):
-                self._update_slssteam_hash_warning(st)
-
-        threading.Thread(target=check, daemon=True).start()
-
-    def _set_label_viz(self, name: str, viz: bool) -> None:
-        if hasattr(self, name):
-            getattr(self, name).setVisible(viz)
-
-    def _update_slssteam_hash_warning(self, status: dict) -> None:
-        """Update hash warning text."""
-        if not hasattr(self, "slssteam_hash_warning_label"):
-            return
-
-        lbl = self.slssteam_hash_warning_label
-        mis = status.get("steamclient_mismatch")
-        fnd = status.get("steamclient_found")
-        err = status.get("steamclient_error")
-        pink = "color: #C06C84; font-size: 11px;"
-        green = "color: #7FC97F; font-size: 11px;"
-
-        if mis:
-            lbl.setText("Your Steam client is not compatible.")
-            lbl.setStyleSheet(pink)
-        elif err and fnd:
-            lbl.setText("Could not verify compatibility.")
-            lbl.setStyleSheet(pink)
-        elif not fnd:
-            lbl.setText("Steam client not found.")
-            lbl.setStyleSheet(pink)
-        elif mis is False:
-            lbl.setText("Your Steam client is compatible.")
-            lbl.setStyleSheet(green)
-        lbl.setVisible(True)
-
-    @staticmethod
-    def _format_status_text(status: dict) -> str:
-        if status.get("error"):
-            return "Status unknown (error checking)"
-        ver = status.get("latest_version", "Unknown")
-        if not status.get("installed", False):
-            return f"Not installed • Latest: {ver}"
-        if status.get("update_available", False):
-            return f"Update available • Latest: {ver}"
-        return f"Up to date • Version: {status.get('installed_version', '?')}"
-
     def download_slssteam(self):
         """Open external recommended SLSsteam installer page instead of installing."""
         url = "https://github.com/Deadboy666/h3adcr-b?tab=readme-ov-file#headcrab"
@@ -1304,48 +1172,3 @@ class SettingsDialog(QDialog):
             if self.main_window:
                 self.main_window.gif_manager.regenerate_anyway = True
                 self.main_window.ui_state.update_gifs()
-
-    @staticmethod
-    def register_registry_entries() -> None:
-        SettingsDialog._manage_registry("ACCELA.reg", "Registered successfully")
-
-    @staticmethod
-    def remove_registry_entries() -> None:
-        SettingsDialog._manage_registry("ACCELA_uninstall.reg", "Removed successfully")
-
-    @staticmethod
-    def _manage_registry(filename: str, success_msg: str) -> None:
-        if sys.platform != "win32":
-            return
-
-        base = (
-            os.path.join(getattr(sys, "_MEIPASS"), "deps")
-            if getattr(sys, "frozen", False)
-            else os.path.join(os.path.dirname(__file__), "..", "..", "deps")
-        )
-        reg_path = os.path.join(base, filename)
-
-        if not os.path.exists(reg_path):
-            QMessageBox.critical(None, "Error", f"Missing {filename}")
-            return
-
-        try:
-            with open(reg_path, "r", encoding="utf-8-sig") as f:
-                content = f.read().replace(
-                    "[INSTALL_PATH]", sys.executable.replace("\\", "\\\\")
-                )
-
-            import tempfile
-
-            with tempfile.NamedTemporaryFile(
-                mode="w", suffix=".reg", delete=False
-            ) as tmp:
-                tmp.write(content)
-                tmp_name = tmp.name
-
-            subprocess.run(["regedit", "/s", str(tmp_name)], check=True, shell=True)
-            os.unlink(tmp_name)
-            QMessageBox.information(None, "Success", success_msg)
-
-        except (IOError, OSError, subprocess.SubprocessError) as e:
-            QMessageBox.critical(None, "Error", f"Registry error: {e}")

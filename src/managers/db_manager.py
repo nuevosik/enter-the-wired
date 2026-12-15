@@ -277,6 +277,3 @@ class DatabaseManager:
         if self.conn:
             with self._conn_lock:
                 self.conn.close()
-
-    def clear_app_info(self, appid):
-        pass

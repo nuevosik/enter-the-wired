@@ -2,6 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $dest = Join-Path $env:LOCALAPPDATA 'ACCELA'
 $data = Join-Path $env:APPDATA 'ACCELA'
+$legacyConf = Join-Path $env:APPDATA 'Tachibana Labs\ACCELA.conf'
 
 Get-CimInstance Win32_Process |
     Where-Object { $_.CommandLine -like "*$dest*" } |
@@ -18,6 +19,18 @@ foreach ($dir in @($dest, $data)) {
         Remove-Item -Recurse -Force $dir
         Write-Host "Removed $dir" -ForegroundColor Green
     }
+}
+
+if (Test-Path $legacyConf) {
+    Remove-Item $legacyConf -Force
+    Write-Host "Removed $legacyConf" -ForegroundColor Green
+}
+
+# QSettings("Tachibana Labs", "ACCELA") stores its values in this registry key.
+$settingsKey = 'HKCU:\Software\Tachibana Labs\ACCELA'
+if (Test-Path $settingsKey) {
+    Remove-Item -Path $settingsKey -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Host "Removed registry settings: $settingsKey" -ForegroundColor Green
 }
 
 Write-Host 'ACCELA removed.' -ForegroundColor Green

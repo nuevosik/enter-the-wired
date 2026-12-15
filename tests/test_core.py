@@ -1,0 +1,177 @@
+import os
+import struct
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from unittest import mock
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from PyQt6.QtCore import QEventLoop, QTimer
+from PyQt6.QtWidgets import QApplication
+
+from core import steam_helpers
+from core.appinfo_editor import AppInfoEditor
+from core.tasks import download_depots_task as ddt
+from core.tasks.process_zip_task import ProcessZipTask
+from utils.steam_manifest import build_acf_content
+from utils.task_runner import TaskRunner
+
+
+class LuaParseTest(unittest.TestCase):
+    def test_parse_lua_extracts_app_depot_dlc_and_size(self):
+        lua = (
+            'addappid(12345,0,"appkey") -- Test Game\n'
+            'addappid(67890,0,"depotkey")\n'
+            'addappid(11111) -- DLC One\n'
+            'setManifestid(67890,"999",123456)\n'
+        )
+        data = {}
+        ProcessZipTask._parse_lua(lua, data)
+        self.assertEqual(data["appid"], "12345")
+        self.assertEqual(data["game_name"], "Test Game")
+        self.assertEqual(data["depots"]["67890"]["key"], "depotkey")
+        self.assertEqual(data["dlcs"]["11111"], "DLC One")
+        self.assertEqual(data["manifest_sizes"]["67890"], "123456")
+
+
+class AcfTest(unittest.TestCase):
+    def test_build_acf_content_escapes_and_lists_depot(self):
+        game_data = {
+            "appid": "123",
+            "game_name": 'My "Game"',
+            "installdir": "MyGame",
+            "selected_depots_list": ["100"],
+            "manifests": {"100": "777"},
+            "depots": {"100": {"size": "42"}},
+        }
+        acf = build_acf_content(game_data, 42, "MyGame", include_depots=True)
+        self.assertIn('"name"\t\t"My \\"Game\\""', acf)
+        self.assertIn('"installdir"\t\t"MyGame"', acf)
+        self.assertIn('"100"', acf)
+        self.assertIn('"manifest"\t\t"777"', acf)
+        self.assertIn('"size"\t\t"42"', acf)
+
+
+class AppInfoEditorTest(unittest.TestCase):
+    @staticmethod
+    def _build_appinfo(vdf_data: bytes = b"abc") -> bytes:
+        entry = (
+            struct.pack("<IIIIQ", 100, 60 + len(vdf_data), 0, 0, 0)
+            + b"\x00" * 20
+            + struct.pack("<I", 0)
+            + b"\x00" * 20
+            + vdf_data
+        )
+        string_table = b"strtab"
+        offset = 16 + len(entry) + 4
+        return (
+            struct.pack("<IIQ", 0x29, 1, offset)
+            + entry
+            + struct.pack("<I", 0)
+            + string_table
+        )
+
+    def test_roundtrip_and_token_update_is_atomic(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "appinfo.vdf"
+            path.write_bytes(self._build_appinfo())
+
+            editor = AppInfoEditor(path)
+            self.assertTrue(editor.read_appinfo())
+            self.assertTrue(editor.set_token(100, 123456))
+            self.assertTrue(editor.set_token(200, 654321))
+            self.assertTrue(editor.write_appinfo())
+
+            self.assertEqual([p.name for p in Path(td).iterdir()], ["appinfo.vdf"])
+
+            reloaded = AppInfoEditor(path)
+            self.assertTrue(reloaded.read_appinfo())
+            self.assertEqual(len(reloaded.apps), 2)
+            self.assertEqual(reloaded.get_app(100)["pics_token"], 123456)
+            self.assertEqual(reloaded.get_app(200)["pics_token"], 654321)
+            self.assertEqual(reloaded.string_table_data, b"strtab")
+
+
+class GreenLumaTest(unittest.TestCase):
+    def test_donor_allocation_preserves_and_frees_slots(self):
+        with tempfile.TemporaryDirectory() as td:
+            steam_path = os.path.join(td, "steam")
+            app_list = os.path.join(steam_path, "AppList")
+            os.makedirs(app_list)
+            ini_path = Path(app_list) / "AppList.ini"
+
+            for appid in ("111", "222", "333", "444"):
+                steam_helpers.write_greenluma_applist_ini(app_list, appid)
+
+            ini = ini_path.read_text(encoding="utf-8")
+            self.assertIn("480 = 111", ini)
+            self.assertIn("90 = 222", ini)
+            self.assertIn("7 = 333", ini)
+            self.assertNotIn("444", ini)
+
+            with mock.patch.object(steam_helpers, "get_greenluma_dir", return_value=None):
+                removed = steam_helpers.remove_greenluma_applist_mapping(
+                    steam_path, "222"
+                )
+            self.assertEqual(removed, 1)
+            ini = ini_path.read_text(encoding="utf-8")
+            self.assertNotIn("222", ini)
+            self.assertIn("480 = 111", ini)
+
+            steam_helpers.write_greenluma_applist_ini(app_list, "444")
+            ini = ini_path.read_text(encoding="utf-8")
+            self.assertIn("90 = 444", ini)
+
+
+class PyQtTaskTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_download_error_emits_tuple_and_not_completed(self):
+        task = ddt.DownloadDepotsTask()
+        errors = []
+        completed = []
+        task.error.connect(errors.append)
+        task.completed.connect(lambda: completed.append(True))
+        with mock.patch.object(ddt, "ensure_dotnet_availability", return_value=False):
+            task.run({"appid": "1"}, [], "")
+        self.assertEqual(len(errors), 1)
+        self.assertIs(errors[0][0], RuntimeError)
+        self.assertEqual(completed, [])
+
+    def test_worker_error_and_cleanup_complete_unblock_event_loop(self):
+        loop = QEventLoop()
+        errors = []
+        started = threading.Event()
+        release = threading.Event()
+
+        def boom():
+            started.set()
+            release.wait(2)
+            raise ValueError("boom")
+
+        runner = TaskRunner()
+        runner.cleanup_complete.connect(loop.quit)
+        worker = runner.run(boom)
+        worker.error.connect(errors.append)
+        self.assertTrue(started.wait(2))
+        release.set()
+
+        timeout = QTimer()
+        timeout.setSingleShot(True)
+        timeout.timeout.connect(loop.quit)
+        timeout.start(2000)
+        loop.exec()
+        timeout.stop()
+
+        self.assertTrue(errors)
+        self.assertIs(errors[0][0], ValueError)
+
+
+if __name__ == "__main__":
+    unittest.main()

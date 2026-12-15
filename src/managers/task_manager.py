@@ -3,7 +3,6 @@ import os
 import re
 import shutil
 import sys
-import tempfile
 import threading
 import subprocess
 from pathlib import Path
@@ -25,7 +24,7 @@ from core.tasks.monitor_speed_task import SpeedMonitorTask
 from core.tasks.process_zip_task import ProcessZipTask
 from core.tasks.steamless_task import SteamlessTask
 
-from utils.helpers import get_base_path
+from utils.helpers import get_base_path, get_work_dir
 from utils.steam_manifest import get_game_directory, write_acf_file
 from utils.wrapper_metadata import persist_selected_dlcs
 from utils.yaml_config_manager import (
@@ -65,10 +64,9 @@ class TaskManager(QObject):
         self.steamless_task = None
         self.application_shortcuts_task = None
         self.application_shortcuts_task_runner = None
-        self.slssteam_download_task = None
-        self.slssteam_download_runner = None
 
         self.is_processing = False
+        self._job_failed = False
         self.is_download_paused = False
         self.is_cancelling = False
         self.current_job: Optional[str] = None
@@ -113,6 +111,7 @@ class TaskManager(QObject):
 
     def start_zip_processing(self, zip_path, metadata=None):
         self.is_processing = True
+        self._job_failed = False
         self.current_job = zip_path
         self.current_job_metadata = metadata or {}
         self._job_steps_completed.clear()
@@ -267,6 +266,7 @@ class TaskManager(QObject):
             "library_mode", False, type=bool
         )
         self.is_cancelling = False
+        self._job_failed = False
 
         self._last_steamless_success = None
         self._last_slscheevo_success = None
@@ -410,7 +410,8 @@ class TaskManager(QObject):
             self._finalize_goldberg(auto_apply_goldberg)
             self._finalize_greenluma(config_enabled)
 
-        except OSError as e:
+        except Exception as e:
+            self._job_failed = True
             logger.error(
                 f"Critical error in post-processing thread: {e}", exc_info=True
             )
@@ -487,7 +488,7 @@ class TaskManager(QObject):
                 )
                 gl_dir = Path(get_base_path()) / "greenluma" / "AppList"
                 if gl_dir.is_dir() and self.game_data.get("appid"):
-                    self._write_greenluma_applist_ini(
+                    steam_helpers.write_greenluma_applist_ini(
                         str(gl_dir), self.game_data.get("appid")
                     )
                 if self.game_data.get("appid"):
@@ -618,7 +619,7 @@ class TaskManager(QObject):
         if not self.game_data or not self.current_dest_path:
             return
 
-        temp_manifest_dir = os.path.join(tempfile.gettempdir(), "mistwalker_manifests")
+        temp_manifest_dir = str(get_work_dir() / "mistwalker_manifests")
         if not os.path.exists(temp_manifest_dir):
             return
 
@@ -981,8 +982,8 @@ class TaskManager(QObject):
                     shutil.move(interfaces_src, interfaces_dst)
                     logger.info(f"Moved steam_interfaces.txt to {steam_settings_dir}")
 
+    @staticmethod
     def _run_generate_interfaces_for_file(
-        self,
         game_directory: str,
         valve_file_path: str,
         is_64bit: bool,
@@ -1395,41 +1396,10 @@ class TaskManager(QObject):
                         f.write(str(dlc_id))
                     logger.info(f"Created GreenLuma file: {filepath} for DLC: {dlc_id}")
 
-            self._write_greenluma_applist_ini(app_list_dir, game_appid)
+            steam_helpers.write_greenluma_applist_ini(app_list_dir, game_appid)
 
         except OSError as e:
             logger.error(f"Failed to create GreenLuma AppList files: {e}")
-
-    @staticmethod
-    def _write_greenluma_applist_ini(app_list_dir, game_appid):
-        """GreenLuma 2026 single-config mode maps a free donor app to the target app."""
-        ini_path = os.path.join(app_list_dir, "AppList.ini")
-        donors = ["480", "90"]
-        try:
-            lines = []
-            if os.path.exists(ini_path):
-                with open(ini_path, encoding="utf-8") as f:
-                    lines = [
-                        ln.strip()
-                        for ln in f.read().splitlines()
-                        if ln.strip() and not ln.strip().startswith("[")
-                    ]
-            if any(ln.split("=")[-1].strip() == str(game_appid) for ln in lines):
-                return
-            used = {ln.split("=")[0].strip() for ln in lines if "=" in ln}
-            if any(d not in used for d in donors):
-                donor = next(d for d in donors if d not in used)
-            else:
-                donor = donors[0]
-                lines = [ln for ln in lines if not ln.startswith(f"{donor} =")]
-            lines.append(f"{donor} = {game_appid}")
-            with open(ini_path, "w", encoding="utf-8") as f:
-                f.write("[AppList]\n" + "\n".join(lines) + "\n")
-            with open(os.path.join(app_list_dir, "0.txt"), "w", encoding="utf-8") as f:
-                f.write("0")
-            logger.info(f"Updated GreenLuma AppList.ini: {donor} -> {game_appid}")
-        except OSError as e:
-            logger.error(f"Failed to write GreenLuma AppList.ini: {e}")
 
     @staticmethod
     def _find_next_applist_number(app_list_dir):
@@ -1473,6 +1443,7 @@ class TaskManager(QObject):
             return
 
         _, error_value, _ = error_info
+        self._job_failed = True
         QMessageBox.critical(
             self.main_window, "Error", f"An error occurred: {error_value}"
         )
@@ -1491,7 +1462,7 @@ class TaskManager(QObject):
         if self.game_data:
             self._last_installed_game = self.game_data.get("game_name", "Unknown")
 
-        ddm_ok = not self.is_cancelling
+        ddm_ok = not self.is_cancelling and not self._job_failed
 
         if not self._slscheevo_ran:
             slscheevo_ok = None
@@ -1721,9 +1692,7 @@ class TaskManager(QObject):
             if os.path.exists(acf_path):
                 os.remove(acf_path)
 
-            temp_manifest_dir = os.path.join(
-                tempfile.gettempdir(), "mistwalker_manifests"
-            )
+            temp_manifest_dir = str(get_work_dir() / "mistwalker_manifests")
             if os.path.exists(temp_manifest_dir):
                 shutil.rmtree(temp_manifest_dir)
 
@@ -1738,52 +1707,6 @@ class TaskManager(QObject):
 
         except OSError as e:
             logger.error(f"Failed during cancel cleanup: {e}")
-
-    def download_slssteam(self, steam_path=None):
-        if (
-            self.slssteam_download_task is not None
-            and self.slssteam_download_runner is not None
-        ):
-            return
-
-        self.slssteam_download_task = DownloadSLSsteamTask(steam_path=steam_path)
-        self.slssteam_download_task.progress.connect(self._handle_slssteam_progress)
-        self.slssteam_download_task.progress_percentage.connect(
-            self._handle_slssteam_progress_percentage
-        )
-        self.slssteam_download_task.completed.connect(
-            self._on_slssteam_download_complete
-        )
-        self.slssteam_download_task.error.connect(self._handle_slssteam_download_error)
-
-        self.slssteam_download_runner = TaskRunner()
-        worker = self.slssteam_download_runner.run(self.slssteam_download_task.run)
-        worker.error.connect(self._handle_task_error)
-
-    @staticmethod
-    def _handle_slssteam_progress(message):
-        logger.info(f"SLSsteam: {message}")
-
-    def _handle_slssteam_progress_percentage(self, percentage):
-        pass
-
-    def _on_slssteam_download_complete(self, message):
-        logger.info(f"SLSsteam download completed: {message}")
-        QMessageBox.information(
-            self.main_window, "SLSsteam Installation Complete", message
-        )
-        self.slssteam_download_task = None
-        self.slssteam_download_runner = None
-
-    def _handle_slssteam_download_error(self):
-        logger.error("SLSsteam download failed")
-        QMessageBox.critical(
-            self.main_window,
-            "Error",
-            "Failed to download SLSsteam. Check internet connection.",
-        )
-        self.slssteam_download_task = None
-        self.slssteam_download_runner = None
 
     def cleanup(self):
         """Clean up all tasks during shutdown"""

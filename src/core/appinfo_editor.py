@@ -10,6 +10,7 @@ This module is Windows-only and used to add app tokens when running on Windows.
 import struct
 import os
 import logging
+import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -200,6 +201,7 @@ class AppInfoEditor:
         if output_path is None:
             output_path = self.filepath
 
+        tmp_path = None
         try:
             new_offset = 16
 
@@ -208,7 +210,11 @@ class AppInfoEditor:
 
             new_offset += 4
 
-            with open(output_path, "wb") as f:
+            fd, tmp_path = tempfile.mkstemp(
+                dir=os.path.dirname(os.path.abspath(output_path)),
+                prefix=".appinfo-",
+            )
+            with os.fdopen(fd, "wb") as f:
                 f.write(struct.pack("<I", self.magic))
                 f.write(struct.pack("<I", self.universe))
                 f.write(struct.pack("<Q", new_offset))
@@ -229,12 +235,21 @@ class AppInfoEditor:
                 if self.string_table_data:
                     f.write(self.string_table_data)
 
+            os.replace(tmp_path, output_path)
+            tmp_path = None
+
             logger.info(f"Wrote {len(self.apps)} apps to {output_path}")
             return True
 
         except Exception as e:
             logger.error(f"Failed to write appinfo.vdf: {e}", exc_info=True)
             return False
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
 
 
 def add_token_to_appinfo(appinfo_path: Path, app_id: str, token: str) -> bool:
@@ -258,8 +273,9 @@ def add_token_to_appinfo(appinfo_path: Path, app_id: str, token: str) -> bool:
         try:
             import shutil
 
-            shutil.copy2(appinfo_path, backup_path)
-            logger.info(f"Created backup: {backup_path}")
+            if not backup_path.exists():
+                shutil.copy2(appinfo_path, backup_path)
+                logger.info(f"Created backup: {backup_path}")
         except Exception as e:
             logger.warning(f"Failed to create backup: {e}")
 

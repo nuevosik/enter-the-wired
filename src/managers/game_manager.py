@@ -1122,7 +1122,10 @@ class GameManager(QObject):
         """
         import os
 
-        from core.steam_helpers import find_steam_install
+        from core.steam_helpers import (
+            find_steam_install,
+            remove_greenluma_applist_mapping,
+        )
 
         if not game_data.get("is_accela_install"):
             logger.debug("Skipping GreenLuma cleanup for non-ACCELA install")
@@ -1164,6 +1167,7 @@ class GameManager(QObject):
 
         self._find_and_delete_greenluma_files(app_list_dir, appid)
         self._remove_dlc_files(app_list_dir, game_data, appid)
+        remove_greenluma_applist_mapping(steam_path, appid)
 
     @staticmethod
     def _find_and_delete_greenluma_files(app_list_dir, appid):

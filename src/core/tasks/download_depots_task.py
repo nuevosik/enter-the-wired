@@ -4,13 +4,17 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from typing import List, Tuple, Optional, Dict, Any
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from utils.helpers import resource_path, ensure_dotnet_availability, get_dotnet_path
+from utils.helpers import (
+    resource_path,
+    ensure_dotnet_availability,
+    get_dotnet_path,
+    get_work_dir,
+)
 from utils.settings import get_settings
 
 try:
@@ -33,7 +37,7 @@ class DownloadDepotsTask(QObject):
     progress = pyqtSignal(str)
     progress_percentage = pyqtSignal(int)
     completed = pyqtSignal()
-    error = pyqtSignal()
+    error = pyqtSignal(tuple)
 
     def __init__(self):
         super().__init__()
@@ -77,10 +81,9 @@ class DownloadDepotsTask(QObject):
             )
 
             if not commands:
-                self.progress.emit(
-                    "No valid download commands to execute. Task finished."
-                )
-                self.completed.emit()
+                msg = "No downloadable depots: all selected depots are missing manifests."
+                self.progress.emit(msg)
+                self.error.emit((RuntimeError, msg, None))
                 return
 
             total_depots = len(commands)
@@ -137,13 +140,15 @@ class DownloadDepotsTask(QObject):
 
                 if return_code != 0:
                     msg = (
-                        f"Warning: DepotDownloader exited with code "
-                        f"{return_code} for depot {depot_id}."
+                        f"DepotDownloader exited with code {return_code} "
+                        f"for depot {depot_id}."
                     )
                     self.progress.emit(msg)
-                    logger.warning(msg)
-                else:
-                    self.completed_so_far_for_this_job += self.current_depot_size
+                    logger.error(msg)
+                    self.error.emit((RuntimeError, msg, None))
+                    return
+
+                self.completed_so_far_for_this_job += self.current_depot_size
 
             if skipped_depots:
                 self.progress.emit(
@@ -170,15 +175,16 @@ class DownloadDepotsTask(QObject):
             )
             self.progress.emit(error_msg)
             logger.critical(f"'{binary}' not found.")
-            self.error.emit()
-            raise
+            self.process = None
+            self.error.emit((FileNotFoundError, error_msg, None))
+            return
 
         except (OSError, subprocess.SubprocessError) as e:
             self.progress.emit(f"An unexpected error occurred during download: {e}")
             logger.error(f"Download subprocess failed: {e}", exc_info=True)
             self.process = None
-            self.error.emit()
-            raise
+            self.error.emit((type(e), str(e), None))
+            return
 
     def _read_process_output(self):
         """Reads process output byte-by-byte to handle \r updates."""
@@ -219,10 +225,11 @@ class DownloadDepotsTask(QObject):
     def _cleanup_temp_files(self):
         """Cleans up temporary files created during the download process."""
         self.progress.emit("--- Cleaning up temporary files ---")
-        temp_dir = tempfile.gettempdir()
+        # Manifests are moved to depotcache by the caller after this task finishes.
         items_to_clean = {
-            "mistwalker_keys.vdf": os.path.join(temp_dir, "mistwalker_keys.vdf"),
-            "mistwalker_manifests": os.path.join(temp_dir, "mistwalker_manifests"),
+            "mistwalker_keys.vdf": os.path.join(
+                str(get_work_dir()), "mistwalker_keys.vdf"
+            ),
         }
 
         for name, path in items_to_clean.items():
@@ -300,7 +307,7 @@ class DownloadDepotsTask(QObject):
         """
         Prepares the list of commands, identifies skipped depots, and gathers sizes.
         """
-        temp_dir = tempfile.gettempdir()
+        temp_dir = str(get_work_dir())
         keys_path = os.path.join(temp_dir, "mistwalker_keys.vdf")
         manifest_dir = os.path.join(temp_dir, "mistwalker_manifests")
 

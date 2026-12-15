@@ -100,6 +100,16 @@ def _build_depots_content(
     return depots_content
 
 
+def _escape_vdf(value: Any) -> str:
+    return (
+        str(value)
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\r", " ")
+        .replace("\n", " ")
+    )
+
+
 def build_acf_content(
     game_data: Dict[str, Any],
     size_on_disk: int,
@@ -129,9 +139,9 @@ def build_acf_content(
         f"{{\n"
         f'\t"appid"\t\t"{game_data["appid"]}"\n'
         f'\t"Universe"\t\t"1"\n'
-        f'\t"name"\t\t"{game_data["game_name"]}"\n'
+        f'\t"name"\t\t"{_escape_vdf(game_data["game_name"])}"\n'
         f'\t"StateFlags"\t\t"4"\n'
-        f'\t"installdir"\t\t"{install_folder_name}"\n'
+        f'\t"installdir"\t\t"{_escape_vdf(install_folder_name)}"\n'
         f'\t"SizeOnDisk"\t\t"{size_on_disk}"\n'
         f'\t"buildid"\t\t"{buildid}"\n'
         f"{installed_depots_str}"

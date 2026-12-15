@@ -1,16 +1,34 @@
+import io
 import logging
 import os
-import sys
 import re
 import shutil
-import psutil
 import subprocess
+import sys
+import tempfile
+import psutil
 
 import vdf
 
 logger = logging.getLogger(__name__)
 
 _sharedconfig_suffix = os.path.join("7", "remote", "sharedconfig.vdf")
+
+
+def _atomic_write_text(path, content: str) -> None:
+    """Write text through a temp file in the same directory and replace the target."""
+    target_dir = os.path.dirname(os.path.abspath(path))
+    fd, tmp_path = tempfile.mkstemp(dir=target_dir, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp_path, path)
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
 
 
 def disable_steam_cloud(steam_path, appid):
@@ -35,9 +53,10 @@ def disable_steam_cloud(steam_path, appid):
             if entry.get("cloudenabled") == "0":
                 continue
             entry["cloudenabled"] = "0"
-            shutil.copy2(cfg, cfg + ".bak")
-            with open(cfg, "w", encoding="utf-8") as f:
-                f.write(vdf.dumps(data, pretty=True))
+            backup = cfg + ".bak"
+            if not os.path.exists(backup):
+                shutil.copy2(cfg, backup)
+            _atomic_write_text(cfg, vdf.dumps(data, pretty=True))
             changed += 1
         except (OSError, ValueError) as e:
             logger.error(f"Failed to disable Steam Cloud for {appid}: {e}")
@@ -436,8 +455,12 @@ def fix_greenluma_offline_mode():
                 fixed = True
 
         if fixed:
-            with open(login_file, "w", encoding="utf-8") as f:
-                vdf.dump(data, f)
+            backup = login_file + ".bak"
+            if not os.path.exists(backup):
+                shutil.copy2(login_file, backup)
+            buf = io.StringIO()
+            vdf.dump(data, buf)
+            _atomic_write_text(login_file, buf.getvalue())
             logger.info(
                 "Fixed WantsOfflineMode in loginusers.vdf to prevent GreenLuma issues"
             )
@@ -487,3 +510,82 @@ def app_id_exists_in_applist(app_list_dir, app_id_to_check):
         pass
 
     return False
+
+
+def write_greenluma_applist_ini(app_list_dir, game_appid):
+    """GreenLuma 2026 maps an owned app (donor) to the game to unlock.
+
+    GreenLuma only honours donor keys the account owns; 7 (Steam client),
+    480 (Spacewar) and 90 are granted to every account. One donor licenses
+    one game, so never reassign a donor already mapped to another app.
+    """
+    ini_path = os.path.join(app_list_dir, "AppList.ini")
+    donors = ["480", "90", "7"]
+    target = str(game_appid)
+    try:
+        lines = []
+        if os.path.exists(ini_path):
+            with open(ini_path, encoding="utf-8") as f:
+                lines = [
+                    ln.strip()
+                    for ln in f.read().splitlines()
+                    if ln.strip() and not ln.strip().startswith("[")
+                ]
+        if any(ln.split("=")[-1].strip() == target for ln in lines):
+            return
+        used = {ln.split("=")[0].strip() for ln in lines if "=" in ln}
+        donor = next((d for d in donors if d not in used), None)
+        if donor is None:
+            # Only 3 auto-owned donors exist; a 4th game waits until uninstall
+            # frees one slot.
+            logger.warning(
+                f"No free GreenLuma donor for AppID {target}; "
+                "existing games keep their license"
+            )
+            return
+        lines.append(f"{donor} = {target}")
+        _atomic_write_text(ini_path, "[AppList]\n" + "\n".join(lines) + "\n")
+        logger.info(f"Updated GreenLuma AppList.ini: {donor} -> {target}")
+    except OSError as e:
+        logger.error(f"Failed to write GreenLuma AppList.ini: {e}")
+
+
+def remove_greenluma_applist_mapping(steam_path, appid):
+    """Remove AppList.ini donor mappings for appid from Steam and ACCELA dirs."""
+    target = str(appid)
+    candidates = []
+    if steam_path:
+        candidates.append(os.path.join(steam_path, "AppList", "AppList.ini"))
+    greenluma_dir = get_greenluma_dir()
+    if greenluma_dir:
+        candidates.append(os.path.join(greenluma_dir, "AppList", "AppList.ini"))
+
+    removed = 0
+    for ini_path in dict.fromkeys(candidates):
+        if not os.path.exists(ini_path):
+            continue
+        try:
+            with open(ini_path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            kept = []
+            for line in lines:
+                stripped = line.strip()
+                if (
+                    stripped
+                    and not stripped.startswith("[")
+                    and "=" in stripped
+                    and stripped.split("=", 1)[1].strip() == target
+                ):
+                    removed += 1
+                    continue
+                kept.append(line)
+            if len(kept) != len(lines):
+                _atomic_write_text(
+                    ini_path, "\n".join(kept) + ("\n" if kept else "")
+                )
+                logger.info(
+                    f"Removed GreenLuma AppList.ini mapping for AppID {target} from {ini_path}"
+                )
+        except OSError as e:
+            logger.error(f"Failed to clean GreenLuma AppList.ini {ini_path}: {e}")
+    return removed

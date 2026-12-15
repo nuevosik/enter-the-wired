@@ -2,7 +2,6 @@ import logging
 import os
 import platform
 import shutil
-import ssl
 import subprocess
 import sys
 import tempfile
@@ -238,13 +237,7 @@ def _install_dotnet_9_windows() -> bool:
                 script_path = tmp_script.name
                 logger.info("Downloading installer script via Python...")
 
-                ctx = ssl.create_default_context()
-                ctx.check_hostname = False
-                ctx.verify_mode = ssl.CERT_NONE
-
-                with urllib.request.urlopen(
-                    install_script_url, context=ctx, timeout=30
-                ) as response:
+                with urllib.request.urlopen(install_script_url, timeout=30) as response:
                     tmp_script.write(response.read())
 
             logger.info("Running .NET 9 installer script...")
@@ -338,6 +331,17 @@ def resource_path(relative_path: str) -> Path:
     if base_path is None:
         base_path = os.path.dirname(os.path.abspath(sys.argv[0]))
     return Path(os.path.join(base_path, relative_path))
+
+
+def get_work_dir() -> Path:
+    """Private per-user directory for temporary manifests and keys."""
+    work_dir = get_base_path() / "tmp"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(work_dir, 0o700)
+    except OSError:
+        pass
+    return work_dir
 
 
 def get_base_path(app_name: str = "ACCELA") -> Path:
