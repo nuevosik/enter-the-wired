@@ -37,7 +37,8 @@ function Publish-AccelaStage {
     param(
         [Parameter(Mandatory)][string]$Stage,
         [Parameter(Mandatory)][string]$Dest,
-        [Parameter(Mandatory)][string]$Backup
+        [Parameter(Mandatory)][string]$Backup,
+        [scriptblock]$Prepare = $null
     )
 
     $hadOld = Test-Path $Dest
@@ -52,6 +53,9 @@ function Publish-AccelaStage {
 
     try {
         Move-Item -Path $Stage -Destination $Dest -ErrorAction Stop
+        if ($Prepare) {
+            & $Prepare $Dest
+        }
         if (-not (Test-AccelaInstall $Dest)) {
             throw "Installed files failed validation at $Dest"
         }
@@ -86,7 +90,6 @@ function Invoke-AccelaInstall {
     & $py.File @($py.Args + @('-c', 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)'))
     if ($LASTEXITCODE -ne 0) { throw 'Python 3.12+ is required' }
 
-    $swapped = $false
     try {
         Write-Host "Downloading $repo..." -ForegroundColor Cyan
         Invoke-WebRequest "https://github.com/$repo/archive/refs/heads/main.zip" -OutFile $zip
@@ -97,6 +100,10 @@ function Invoke-AccelaInstall {
         if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
         Move-Item $src.FullName $stage
 
+        if (-not (Test-Path (Join-Path $stage 'src\main.py'))) {
+            throw 'Downloaded archive does not contain src\main.py'
+        }
+
         # Preserve the user-provided Goldberg payload, which is not bundled.
         $oldGoldberg = Join-Path $dest 'src\deps\Goldberg'
         $newGoldberg = Join-Path $stage 'src\deps\Goldberg'
@@ -106,30 +113,34 @@ function Invoke-AccelaInstall {
         }
 
         Write-Host 'Creating venv and installing dependencies...' -ForegroundColor Cyan
-        $venvDir = Join-Path $stage '.venv'
-        & $py.File @($py.Args + @('-m', 'venv', $venvDir))
-        if ($LASTEXITCODE -ne 0) { throw 'venv creation failed' }
-        $stagePy = Join-Path $venvDir 'Scripts\python.exe'
-        $pipLog = & $stagePy -m pip install --disable-pip-version-check --no-cache-dir -r (Join-Path $stage 'src\requirements.txt') 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            $pipLog | Select-Object -Last 12
-            throw 'Dependency install failed'
-        }
+        $prepare = {
+            param([string]$Target)
+            $venvDir = Join-Path $Target '.venv'
+            & $py.File @($py.Args + @('-m', 'venv', $venvDir))
+            if ($LASTEXITCODE -ne 0) { throw 'venv creation failed' }
+            $targetPy = Join-Path $venvDir 'Scripts\python.exe'
+            $pipLog = & $targetPy -m pip install --disable-pip-version-check --no-cache-dir -r (Join-Path $Target 'src\requirements.txt') 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $pipLog | Select-Object -Last 12
+                throw 'Dependency install failed'
+            }
 
-        $launcher = @'
+            $launcher = @'
 @echo off
 cd /d "%~dp0"
 start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0src\main.py"
 '@
-        Set-Content -Path (Join-Path $stage 'ACCELA.bat') -Value $launcher -Encoding ASCII
+            Set-Content -Path (Join-Path $Target 'ACCELA.bat') -Value $launcher -Encoding ASCII
 
-        $icon = Join-Path $stage 'src\res\logo\icon.ico'
-        try {
-            & $stagePy -c "from PIL import Image; Image.open(r'$stage\src\res\logo\accela.png').save(r'$icon', sizes=[(256,256),(48,48),(32,32),(16,16)])"
-        } catch {}
+            $icon = Join-Path $Target 'src\res\logo\icon.ico'
+            try {
+                & $targetPy -c "from PIL import Image; Image.open(r'$Target\src\res\logo\accela.png').save(r'$icon', sizes=[(256,256),(48,48),(32,32),(16,16)])"
+            } catch {}
+        }.GetNewClosure()
 
-        Publish-AccelaStage -Stage $stage -Dest $dest -Backup $backup
-        $swapped = $true
+        # The venv is created at the final path so Scripts\pip.exe does not embed
+        # the staging directory name.
+        Publish-AccelaStage -Stage $stage -Dest $dest -Backup $backup -Prepare $prepare
 
         $finalIcon = Join-Path $dest 'src\res\logo\icon.ico'
         $ws = New-Object -ComObject WScript.Shell
@@ -146,7 +157,7 @@ start "" "%~dp0.venv\Scripts\pythonw.exe" "%~dp0src\main.py"
         Write-Host "Run: $dest\ACCELA.bat" -ForegroundColor Green
     } finally {
         Remove-Item -Recurse -Force $tmp, $zip -ErrorAction SilentlyContinue
-        if (-not $swapped -and (Test-Path $stage)) { Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue }
+        if (Test-Path $stage) { Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue }
     }
 }
 

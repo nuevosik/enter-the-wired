@@ -40,11 +40,17 @@ try {
     Assert-True (Test-Path (Join-Path $dest 'src\main.py')) 'valid backup restored over incomplete destination'
     Assert-True (-not (Test-Path $backup)) 'backup consumed after replacing incomplete destination'
 
-    # 4. Successful publish keeps the old install until validation, then removes backup.
-    New-FakeInstall $stage
+    # 4. Stage without venv is prepared at the final path; backup removed after validation.
+    New-Item -ItemType Directory -Force -Path (Join-Path $stage 'src') | Out-Null
+    Set-Content -Path (Join-Path $stage 'src\main.py') -Value '# fake'
     Set-Content -Path (Join-Path $dest 'old.marker') -Value 'old'
-    Publish-AccelaStage -Stage $stage -Dest $dest -Backup $backup
-    Assert-True (Test-Path (Join-Path $dest '.venv\Scripts\pythonw.exe')) 'new stage published'
+    $prepareOk = {
+        param([string]$Target)
+        New-Item -ItemType Directory -Force -Path (Join-Path $Target '.venv\Scripts') | Out-Null
+        Set-Content -Path (Join-Path $Target '.venv\Scripts\pythonw.exe') -Value 'fake'
+    }
+    Publish-AccelaStage -Stage $stage -Dest $dest -Backup $backup -Prepare $prepareOk
+    Assert-True (Test-Path (Join-Path $dest '.venv\Scripts\pythonw.exe')) 'stage prepared at final destination'
     Assert-True (-not (Test-Path (Join-Path $dest 'old.marker'))) 'old install replaced'
     Assert-True (-not (Test-Path $backup)) 'backup removed only after validation'
 
@@ -62,6 +68,20 @@ try {
     Assert-True $failed 'invalid stage throws'
     Assert-True (Test-Path $marker) 'previous install restored after failed validation'
     Assert-True (-not (Test-Path $backup)) 'rollback moved backup back to destination'
+
+    # 6. Failure while preparing the final destination restores the previous install.
+    New-Item -ItemType Directory -Force -Path (Join-Path $stage 'src') | Out-Null
+    Set-Content -Path (Join-Path $stage 'src\main.py') -Value '# fake'
+    $prepareFail = { param([string]$Target) throw 'prepare failed' }
+    $failed = $false
+    try {
+        Publish-AccelaStage -Stage $stage -Dest $dest -Backup $backup -Prepare $prepareFail
+    } catch {
+        $failed = $true
+    }
+    Assert-True $failed 'prepare failure throws'
+    Assert-True (Test-Path $marker) 'previous install restored after prepare failure'
+    Assert-True (-not (Test-Path $backup)) 'rollback moved backup back after prepare failure'
 
     Write-Host 'All recovery tests passed.'
 } finally {
