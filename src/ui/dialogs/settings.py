@@ -678,9 +678,14 @@ class SettingsDialog(QDialog):
 
         self.download_slssteam_button = QPushButton("Open SLSsteam installer")
         self.download_slssteam_button.setToolTip(
-            "Open the recommended SLSsteam installer page (GitHub)."
+            "Open the recommended SLSsteam installer page in your browser "
+            "(external installer, not bundled)."
         )
         self.download_slssteam_button.clicked.connect(self.download_slssteam)
+        tools_layout.addWidget(self.download_slssteam_button)
+        SettingsDialog._add_tool_explanation(
+            tools_layout, self.download_slssteam_button.toolTip()
+        )
 
         tools_group.setLayout(tools_layout)
         layout.addWidget(tools_group)
