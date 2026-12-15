@@ -50,6 +50,8 @@ class OnlineGuideDialog(QDialog):
             '<a href="https://github.com/ZzEdovec/onlinefix-linux">esse aplicativo</a>.</p>'
             "<p><b>Windows:</b> Use ferramentas como <b>Unsteam</b> ou "
             "<b>Online Fix</b>.</p>"
+            "<p>Online Fix e Unsteam são ferramentas para jogos Steamworks no "
+            "Windows, instale apenas em jogos compatíveis.</p>"
         )
         guide_label.setWordWrap(True)
         guide_label.setTextFormat(Qt.TextFormat.RichText)

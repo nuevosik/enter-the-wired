@@ -179,6 +179,8 @@ class OnlineGuideDialogTest(unittest.TestCase):
         self.assertIn("SLSonline", text)
         self.assertIn("Unsteam", text)
         self.assertIn("Online Fix", text)
+        self.assertIn("instale apenas em jogos compatíveis", text)
+        self.assertIn("ferramentas para jogos Steamworks no Windows", text)
         self.assertIn("https://www.youtube.com/watch?v=b2kVDJS0JU4", text)
         self.assertIn("https://github.com/ZzEdovec/onlinefix-linux", text)
         dialog.deleteLater()
