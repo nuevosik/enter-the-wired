@@ -144,6 +144,26 @@ class PyQtTaskTests(unittest.TestCase):
         self.assertIs(errors[0][0], RuntimeError)
         self.assertEqual(completed, [])
 
+    def test_failed_download_cleans_its_keys_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            task = ddt.DownloadDepotsTask()
+            errors = []
+            task.error.connect(errors.append)
+            game_data = {
+                "appid": "1",
+                "game_name": "Game",
+                "depots": {"100": {"key": "secret"}},
+                "manifests": {},
+            }
+            with (
+                mock.patch.object(ddt, "ensure_dotnet_availability", return_value=True),
+                mock.patch.object(ddt, "get_work_dir", return_value=Path(td)),
+                mock.patch.object(ddt, "get_dotnet_path", return_value="dotnet"),
+            ):
+                task.run(game_data, ["100"], td)
+            self.assertEqual(len(errors), 1)
+            self.assertEqual(list(Path(td).glob("mistwalker_keys_*")), [])
+
     def test_worker_error_and_cleanup_complete_unblock_event_loop(self):
         loop = QEventLoop()
         errors = []

@@ -1,10 +1,10 @@
 import logging
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
+import uuid
 from typing import List, Tuple, Optional, Dict, Any
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -51,6 +51,7 @@ class DownloadDepotsTask(QObject):
         self.current_depot_size = 0
         self._last_log_time = 0
         self._log_buffer = []
+        self._keys_path: Optional[str] = None
 
     @property
     def is_running_flag(self) -> bool:
@@ -161,7 +162,6 @@ class DownloadDepotsTask(QObject):
                 self.completed.emit()
                 return
 
-            self._cleanup_temp_files()
             self.completed.emit()
 
         except FileNotFoundError:
@@ -185,6 +185,9 @@ class DownloadDepotsTask(QObject):
             self.process = None
             self.error.emit((type(e), str(e), None))
             return
+
+        finally:
+            self._cleanup_temp_files()
 
     def _read_process_output(self):
         """Reads process output byte-by-byte to handle \r updates."""
@@ -223,26 +226,16 @@ class DownloadDepotsTask(QObject):
                 pass
 
     def _cleanup_temp_files(self):
-        """Cleans up temporary files created during the download process."""
-        self.progress.emit("--- Cleaning up temporary files ---")
-        # Manifests are moved to depotcache by the caller after this task finishes.
-        items_to_clean = {
-            "mistwalker_keys.vdf": os.path.join(
-                str(get_work_dir()), "mistwalker_keys.vdf"
-            ),
-        }
-
-        for name, path in items_to_clean.items():
-            if os.path.exists(path):
-                try:
-                    if os.path.isdir(path):
-                        shutil.rmtree(path)
-                        self.progress.emit(f"Removed temp directory '{name}'.")
-                    else:
-                        os.remove(path)
-                        self.progress.emit(f"Removed temp file '{name}'.")
-                except OSError as e:
-                    self.progress.emit(f"Error removing temp item '{name}': {e}")
+        """Remove this job's depot keys file; manifests belong to the caller."""
+        keys_path = self._keys_path
+        self._keys_path = None
+        if not keys_path or not os.path.exists(keys_path):
+            return
+        try:
+            os.remove(keys_path)
+            self.progress.emit(f"Removed temp file '{os.path.basename(keys_path)}'.")
+        except OSError as e:
+            self.progress.emit(f"Error removing temp file '{keys_path}': {e}")
 
     def _flush_log_buffer(self):
         """Emits any buffered log lines."""
@@ -308,7 +301,10 @@ class DownloadDepotsTask(QObject):
         Prepares the list of commands, identifies skipped depots, and gathers sizes.
         """
         temp_dir = str(get_work_dir())
-        keys_path = os.path.join(temp_dir, "mistwalker_keys.vdf")
+        keys_path = os.path.join(
+            temp_dir, f"mistwalker_keys_{os.getpid()}_{uuid.uuid4().hex}.vdf"
+        )
+        self._keys_path = keys_path
         manifest_dir = os.path.join(temp_dir, "mistwalker_manifests")
 
         self.progress.emit(f"Generating depot keys file at {keys_path}")
